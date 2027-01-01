@@ -12,6 +12,29 @@ import type {
 import { formatIpcError, isTauriRuntime, norythApi } from "../services/ipc";
 
 const AI_HISTORY_STORAGE_PREFIX = "noryth.ai.chatHistory.";
+const RECENT_WORKSPACES_KEY = "noryth.recentWorkspaces";
+
+function loadRecentWorkspaces(): WorkspaceInfo[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_WORKSPACES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as WorkspaceInfo[]).slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentWorkspace(ws: WorkspaceInfo): WorkspaceInfo[] {
+  const existing = loadRecentWorkspaces().filter((w) => w.rootPath !== ws.rootPath);
+  const next = [ws, ...existing].slice(0, 5);
+  try {
+    window.localStorage.setItem(RECENT_WORKSPACES_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
 
 function workspaceHistoryKey(rootPath?: string | null): string {
   const scope = rootPath ? encodeURIComponent(rootPath) : "__global__";
@@ -51,6 +74,7 @@ const DEFAULT_SETTINGS: EditorSettings = {
 
 interface WorkbenchState {
   workspace: WorkspaceInfo | null;
+  recentWorkspaces: WorkspaceInfo[];
   tree: FileNode[];
   loadingTree: boolean;
 
@@ -111,6 +135,7 @@ interface WorkbenchState {
 
 export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   workspace: null,
+  recentWorkspaces: typeof window !== "undefined" ? loadRecentWorkspaces() : [],
   tree: [],
   loadingTree: false,
 
@@ -185,8 +210,11 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     try {
       const workspace = await norythApi.openWorkspace(path);
       const tree = await norythApi.listWorkspaceTree();
+      const recentWorkspaces =
+        typeof window !== "undefined" ? saveRecentWorkspace(workspace) : [];
       set({
         workspace,
+        recentWorkspaces,
         tree,
         tabs: [],
         activeTabPath: null,

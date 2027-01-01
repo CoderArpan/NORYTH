@@ -73,11 +73,27 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
   };
 
   return (
-    <div className="border-b border-[var(--noryth-border-subtle)] bg-[var(--noryth-bg-canvas)] px-3 py-2 text-xs">
+    <div
+      className={`border-b px-3 py-2.5 text-xs transition-colors ${
+        pending.length > 0
+          ? "border-[rgba(251,191,36,0.45)] bg-[rgba(251,191,36,0.07)]"
+          : "border-[var(--noryth-border-subtle)] bg-[var(--noryth-bg-canvas)]"
+      }`}
+    >
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--noryth-text-secondary)]">
-          <ShieldCheck className="h-3.5 w-3.5 text-[var(--noryth-success)]" />
-          Sandbox ({pending.length} pending)
+          <ShieldCheck
+            className={`h-3.5 w-3.5 ${
+              pending.length > 0 ? "text-[var(--noryth-warning)]" : "text-[var(--noryth-success)]"
+            }`}
+          />
+          {pending.length > 0 ? (
+            <span className="font-semibold text-[var(--noryth-warning)]">
+              {pending.length} Action{pending.length === 1 ? "" : "s"} Awaiting Approval
+            </span>
+          ) : (
+            <span>Sandbox (Idle)</span>
+          )}
         </span>
         <button
           type="button"

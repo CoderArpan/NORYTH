@@ -6,6 +6,7 @@ import { useWorkbenchStore } from "../../stores/workbenchStore";
 export function EditorWorkspace() {
   const {
     workspace,
+    recentWorkspaces,
     tabs,
     activeTabPath,
     jumpTarget,
@@ -16,6 +17,7 @@ export function EditorWorkspace() {
     saveTab,
     closeTab,
     openWorkspaceFlow,
+    openWorkspacePath,
     setCommandPaletteOpen,
     setQuickOpenOpen,
     toggleBottomPanel,
@@ -89,6 +91,29 @@ export function EditorWorkspace() {
               <Kbd>Ctrl+J</Kbd>
             </div>
           </div>
+
+          {recentWorkspaces.length > 0 && (
+            <div className="mt-5 border-t border-[var(--noryth-border-subtle)] pt-4 text-left">
+              <div className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--noryth-text-muted)]">
+                Recent Workspaces
+              </div>
+              <div className="space-y-1">
+                {recentWorkspaces.map((rw) => (
+                  <button
+                    key={rw.rootPath}
+                    type="button"
+                    onClick={() => void openWorkspacePath(rw.rootPath)}
+                    className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-xs text-[var(--noryth-text-secondary)] transition-colors hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
+                  >
+                    <span className="font-medium text-[var(--noryth-text-primary)]">{rw.name}</span>
+                    <span className="ml-3 max-w-52 truncate font-mono text-[10px] text-[var(--noryth-text-muted)]">
+                      {rw.rootPath}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );

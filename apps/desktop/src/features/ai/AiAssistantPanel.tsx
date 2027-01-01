@@ -59,6 +59,24 @@ const PROVIDERS: {
   },
 ];
 
+const MODE_DESCRIPTIONS: Record<AssistantMode, string> = {
+  chat: "Q&A only — no file edits or commands.",
+  agent: "Auto-reads repo; asks before edits or commands.",
+  turbo: "Auto-reads & applies edits; optionally auto-runs non-destructive commands.",
+};
+
+function isDestructiveCommand(cmd: string): boolean {
+  const lower = cmd.toLowerCase();
+  return (
+    /\brm\s+-rf\b/.test(lower) ||
+    /\bdel\s+\/[sq]/i.test(lower) ||
+    /\bformat\b/.test(lower) ||
+    /\bmkfs\b/.test(lower) ||
+    /\bshutdown\b/.test(lower) ||
+    /\bcurl\b.*\|/.test(lower)
+  );
+}
+
 function flattenPaths(nodes: FileNode[], limit = 100): string[] {
   const out: string[] = [];
   const walk = (list: FileNode[]) => {
@@ -134,6 +152,7 @@ export function AiAssistantPanel() {
   const [includeRepoContext, setIncludeRepoContext] = useState(true);
   const [fastMode, setFastMode] = useState(true);
   const [mode, setMode] = useState<AssistantMode>("agent");
+  const [turboAutoCommands, setTurboAutoCommands] = useState(false);
   const [sandboxTick, setSandboxTick] = useState(0);
 
   const [prompt, setPrompt] = useState("");
@@ -368,6 +387,26 @@ export function AiAssistantPanel() {
           }
         }
 
+        if (
+          mode === "turbo" &&
+          turboAutoCommands &&
+          res.status === "requiresApproval" &&
+          res.action.payload.kind === "commandExecution" &&
+          !isDestructiveCommand(res.action.payload.command)
+        ) {
+          const approved = await norythApi.agentApproveAction(res.action.id);
+          setSandboxTick((t) => t + 1);
+          const exec = approved.executionOutput;
+          const cmdText =
+            approved.payload.kind === "commandExecution" ? approved.payload.command : "";
+          const outSummary = exec
+            ? `Command "${cmdText}" exited (${exec.exitCode}):\n${exec.stdout || exec.stderr || "(no output)"}`
+            : `Command "${cmdText}" executed.`;
+          appendOutput(outSummary);
+          workingHistory.push({ role: "user", content: outSummary });
+          continue;
+        }
+
         // In Agent mode (or for runCommand in Turbo mode), stop and wait for user approval in Sandbox drawer.
         setAiMessages((prev) => [
           ...prev,
@@ -538,18 +577,26 @@ export function AiAssistantPanel() {
             </p>
           </div>
         ) : (
-          aiMessages.map((msg, idx) => (
-            <div
-              key={idx}
-              className={`rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
-                msg.role === "user"
-                  ? "ml-4 bg-[var(--noryth-accent-muted)] text-[var(--noryth-text-primary)]"
-                  : "border border-[var(--noryth-border-subtle)] bg-[var(--noryth-bg-canvas)] text-[var(--noryth-text-secondary)]"
-              }`}
-            >
-              {msg.content}
-            </div>
-          ))
+          aiMessages.map((msg, idx) => {
+            const isToolOutput =
+              msg.role === "assistant" &&
+              (msg.content.startsWith("Command \"") ||
+                msg.content.startsWith("Action staged for your approval"));
+            return (
+              <div
+                key={idx}
+                className={`rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
+                  msg.role === "user"
+                    ? "ml-6 bg-[var(--noryth-accent-muted)] text-[var(--noryth-text-primary)]"
+                    : isToolOutput
+                      ? "border-l-2 border-[var(--noryth-warning)] bg-[var(--noryth-bg-elevated)] font-mono text-[11px] text-[var(--noryth-text-secondary)]"
+                      : "border border-[var(--noryth-border-subtle)] bg-[var(--noryth-bg-canvas)] text-[var(--noryth-text-secondary)]"
+                }`}
+              >
+                {msg.content}
+              </div>
+            );
+          })
         )}
         {sending && (
           <div className="flex items-center gap-2 text-xs text-[var(--noryth-text-muted)]">
@@ -608,6 +655,20 @@ export function AiAssistantPanel() {
             </button>
           )}
         </div>
+
+        <div className="text-[10px] text-[var(--noryth-text-muted)]">{MODE_DESCRIPTIONS[mode]}</div>
+
+        {mode === "turbo" && (
+          <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[var(--noryth-warning)]">
+            <input
+              type="checkbox"
+              checked={turboAutoCommands}
+              onChange={(e) => setTurboAutoCommands(e.target.checked)}
+              className="h-3 w-3 accent-[var(--noryth-warning)]"
+            />
+            <span>Auto-run non-destructive commands</span>
+          </label>
+        )}
 
         <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[var(--noryth-text-muted)]">
           <input
