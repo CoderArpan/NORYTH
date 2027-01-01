@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type {
+  AiMessage,
   BottomPanelTab,
   EditorSettings,
   EditorTab,
@@ -9,6 +10,27 @@ import type {
   WorkspaceInfo,
 } from "@noryth/shared-types";
 import { formatIpcError, isTauriRuntime, norythApi } from "../services/ipc";
+
+const AI_HISTORY_STORAGE_KEY = "noryth.ai.chatHistory";
+
+function loadPersistedAiMessages(): AiMessage[] {
+  try {
+    const raw = window.localStorage.getItem(AI_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AiMessage[]).slice(-100) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistAiMessages(messages: AiMessage[]) {
+  try {
+    window.localStorage.setItem(AI_HISTORY_STORAGE_KEY, JSON.stringify(messages.slice(-100)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 const DEFAULT_SETTINGS: EditorSettings = {
   theme: "dark",
@@ -38,6 +60,10 @@ interface WorkbenchState {
 
   outputLogs: string[];
   errorBanner: string | null;
+
+  aiMessages: AiMessage[];
+  setAiMessages: (updater: AiMessage[] | ((prev: AiMessage[]) => AiMessage[])) => void;
+  clearAiMessages: () => void;
 
   clearError: () => void;
   appendOutput: (line: string) => void;
@@ -93,6 +119,18 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
 
   outputLogs: ["NORYTH initialized. Ready."],
   errorBanner: null,
+
+  aiMessages: typeof window !== "undefined" ? loadPersistedAiMessages() : [],
+  setAiMessages: (updater) =>
+    set((state) => {
+      const next = typeof updater === "function" ? updater(state.aiMessages) : updater;
+      persistAiMessages(next);
+      return { aiMessages: next };
+    }),
+  clearAiMessages: () => {
+    persistAiMessages([]);
+    set({ aiMessages: [] });
+  },
 
   clearError: () => set({ errorBanner: null }),
 

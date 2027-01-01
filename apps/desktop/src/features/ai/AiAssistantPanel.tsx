@@ -40,7 +40,7 @@ const PROVIDERS: {
 ];
 
 export function AiAssistantPanel() {
-  const { tabs, activeTabPath } = useWorkbenchStore();
+  const { tabs, activeTabPath, aiMessages, setAiMessages, clearAiMessages } = useWorkbenchStore();
   const activeTab = tabs.find((t) => t.path === activeTabPath) ?? null;
 
   const [config, setConfig] = useState<AiConfig>({
@@ -56,7 +56,6 @@ export function AiAssistantPanel() {
   const [includeActiveFile, setIncludeActiveFile] = useState(false);
   const [fastMode, setFastMode] = useState(true);
 
-  const [messages, setMessages] = useState<AiMessage[]>([]);
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -144,9 +143,9 @@ export function AiAssistantPanel() {
     if (!trimmed || sending) return;
 
     const userMsg: AiMessage = { role: "user", content: trimmed };
-    const nextHistory = [...messages, userMsg];
+    const nextHistory = [...aiMessages, userMsg];
     const streamId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setMessages([...nextHistory, { role: "assistant", content: "" }]);
+    setAiMessages([...nextHistory, { role: "assistant", content: "" }]);
     setPrompt("");
     setSending(true);
     setError(null);
@@ -172,7 +171,7 @@ export function AiAssistantPanel() {
     try {
       unlisten = await listen<AiStreamChunkEvent>("ai-stream-chunk", (event) => {
         if (event.payload.streamId !== streamId) return;
-        setMessages((prev) => {
+        setAiMessages((prev) => {
           const updated = [...prev];
           const last = updated[updated.length - 1];
           if (last && last.role === "assistant") {
@@ -186,7 +185,7 @@ export function AiAssistantPanel() {
       });
 
       const resp = await norythApi.aiChatStream(streamId, payload, fastMode);
-      setMessages((prev) => {
+      setAiMessages((prev) => {
         const updated = [...prev];
         const last = updated[updated.length - 1];
         if (last && last.role === "assistant" && !last.content) {
@@ -195,7 +194,7 @@ export function AiAssistantPanel() {
         return updated;
       });
     } catch (err) {
-      setMessages((prev) => {
+      setAiMessages((prev) => {
         const last = prev[prev.length - 1];
         return last && last.role === "assistant" && !last.content ? prev.slice(0, -1) : prev;
       });
@@ -229,7 +228,7 @@ export function AiAssistantPanel() {
           <button
             type="button"
             title="Clear Conversation"
-            onClick={() => setMessages([])}
+            onClick={clearAiMessages}
             className="rounded p-1 text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)]"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -346,7 +345,7 @@ export function AiAssistantPanel() {
       <AgentSandboxDrawer />
 
       <div className="flex-1 space-y-2.5 overflow-y-auto p-3 select-text">
-        {messages.length === 0 ? (
+        {aiMessages.length === 0 ? (
           <div className="rounded-lg border border-[var(--noryth-border-subtle)] bg-[var(--noryth-bg-canvas)] p-3 text-xs text-[var(--noryth-text-secondary)]">
             <p className="font-medium text-[var(--noryth-text-primary)]">
               Local-First &amp; BYOK AI
@@ -357,7 +356,7 @@ export function AiAssistantPanel() {
             </p>
           </div>
         ) : (
-          messages.map((msg, idx) => (
+          aiMessages.map((msg, idx) => (
             <div
               key={idx}
               className={`rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
