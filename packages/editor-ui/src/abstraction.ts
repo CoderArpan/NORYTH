@@ -5,6 +5,12 @@ export interface EditorCursor {
   column: number;
 }
 
+export interface EditorJumpTarget {
+  line: number;
+  column: number;
+  nonce: number;
+}
+
 /**
  * Engine-agnostic editor surface contract.
  * CodeMirror 6 implements this today; alternative engines can replace it
@@ -15,6 +21,7 @@ export interface NorythEditorProps {
   value: string;
   language: LanguageId;
   settings: EditorSettings;
+  jumpTarget?: EditorJumpTarget | null;
   onChange: (nextValue: string) => void;
   onCursorChange?: (cursor: EditorCursor) => void;
   onSave?: () => void;
