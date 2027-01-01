@@ -371,7 +371,8 @@ export function AiAssistantPanel() {
         if (
           mode === "turbo" &&
           res.status === "requiresApproval" &&
-          res.action.payload.kind === "editProposal"
+          (res.action.payload.kind === "editProposal" ||
+            res.action.payload.kind === "createProposal")
         ) {
           const approved = await norythApi.agentApproveAction(res.action.id);
           setSandboxTick((t) => t + 1);
@@ -382,6 +383,15 @@ export function AiAssistantPanel() {
             workingHistory.push({
               role: "user",
               content: `Tool "proposeEdit" auto-approved in Turbo mode and applied to ${approved.payload.relativePath}.`,
+            });
+            continue;
+          }
+          if (approved.payload.kind === "createProposal") {
+            appendOutput(`Turbo created file: ${approved.payload.relativePath}`);
+            await refreshTree();
+            workingHistory.push({
+              role: "user",
+              content: `Tool "createFile" auto-approved in Turbo mode and created ${approved.payload.relativePath}.`,
             });
             continue;
           }
@@ -407,12 +417,12 @@ export function AiAssistantPanel() {
           continue;
         }
 
-        // In Agent mode (or for runCommand in Turbo mode), stop and wait for user approval in Sandbox drawer.
+        // In Agent mode (or for runCommand/delete in Turbo mode), stop and wait for user approval in Approval Gate.
         setAiMessages((prev) => [
           ...prev,
           {
             role: "assistant",
-            content: `Action staged for your approval in the Sandbox panel above (${res.action.payload.kind}).`,
+            content: `Action staged for your approval in the Approval Gate above (${res.action.payload.kind}).`,
           },
         ]);
         break;

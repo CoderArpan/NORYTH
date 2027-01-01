@@ -1,9 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, FileDiff, ShieldCheck, Terminal, X } from "lucide-react";
+import { Check, FileDiff, FilePlus, ShieldCheck, Terminal, X } from "lucide-react";
 import type { AgentAuditEntry, PendingAgentAction } from "@noryth/shared-types";
 import { Button } from "@noryth/design-system";
 import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
+
+function buildPreviewDiff(original: string, proposed: string): { sign: "-" | "+" | " "; text: string }[] {
+  const oldLines = original.split("\n");
+  const newLines = proposed.split("\n");
+  const max = Math.max(oldLines.length, newLines.length);
+  const diff: { sign: "-" | "+" | " "; text: string }[] = [];
+
+  for (let i = 0; i < max && diff.length < 18; i++) {
+    const a = oldLines[i];
+    const b = newLines[i];
+    if (a === b) {
+      if (a !== undefined && diff.length > 0 && diff[diff.length - 1].sign !== " ") {
+        diff.push({ sign: " ", text: a });
+      }
+      continue;
+    }
+    if (a !== undefined) diff.push({ sign: "-", text: a });
+    if (b !== undefined && diff.length < 18) diff.push({ sign: "+", text: b });
+  }
+  return diff;
+}
 
 export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: number }) {
   const { refreshTree, reloadOpenTab, closeTab, appendOutput, setAiMessages } =
@@ -39,6 +60,9 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
         appendOutput(`Agent edit approved & applied: ${approved.payload.relativePath}`);
         await refreshTree();
         await reloadOpenTab(approved.payload.relativePath);
+      } else if (approved.payload.kind === "createProposal") {
+        appendOutput(`Agent file created: ${approved.payload.relativePath}`);
+        await refreshTree();
       } else if (approved.payload.kind === "renameProposal") {
         appendOutput(
           `Agent rename approved: ${approved.payload.fromRelative} -> ${approved.payload.toRelative}`,
@@ -51,7 +75,7 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
       } else {
         const exec = approved.executionOutput;
         const summary = exec
-          ? `Command "${approved.payload.command}" exited (${exec.exitCode}):\n${exec.stdout || exec.stderr || "(no output)"}`
+          ? `Command "${approved.payload.command}" exited (${exec.exitCode})${exec.timedOut ? " [TIMED OUT]" : ""}:\n${exec.stdout || exec.stderr || "(no output)"}`
           : `Agent command approved: ${approved.payload.command}`;
         appendOutput(summary);
         setAiMessages((prev) => [...prev, { role: "assistant", content: summary }]);
@@ -92,7 +116,7 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
               {pending.length} Action{pending.length === 1 ? "" : "s"} Awaiting Approval
             </span>
           ) : (
-            <span>Sandbox (Idle)</span>
+            <span>Approval Gate (Idle)</span>
           )}
         </span>
         <button
@@ -116,8 +140,12 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
               key={action.id}
               className="noryth-fade-slide rounded-md border border-[var(--noryth-border-strong)] bg-[var(--noryth-bg-elevated)] p-2"
             >
+              <div className="mb-1 flex items-center justify-between text-[10px] text-[var(--noryth-text-muted)]">
+                <span>Workspace: {action.workspaceName}</span>
+              </div>
+
               {action.payload.kind === "editProposal" ? (
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex items-center gap-1.5 font-medium text-[var(--noryth-text-primary)]">
                     <FileDiff className="h-3.5 w-3.5 text-[var(--noryth-warning)]" />
                     <span className="truncate">{action.payload.relativePath}</span>
@@ -125,6 +153,35 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
                   <p className="text-[11px] text-[var(--noryth-text-muted)]">
                     {action.payload.summary}
                   </p>
+                  <div className="max-h-28 overflow-auto rounded bg-[var(--noryth-bg-canvas)] p-1.5 font-mono text-[10px]">
+                    {buildPreviewDiff(
+                      action.payload.originalContent,
+                      action.payload.proposedContent,
+                    ).map((line, i) => (
+                      <div
+                        key={i}
+                        className={
+                          line.sign === "+"
+                            ? "text-[var(--noryth-success)]"
+                            : line.sign === "-"
+                              ? "text-[var(--noryth-danger)]"
+                              : "text-[var(--noryth-text-muted)]"
+                        }
+                      >
+                        {line.sign} {line.text}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : action.payload.kind === "createProposal" ? (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 font-medium text-[var(--noryth-text-primary)]">
+                    <FilePlus className="h-3.5 w-3.5 text-[var(--noryth-success)]" />
+                    <span className="truncate">Create: {action.payload.relativePath}</span>
+                  </div>
+                  <pre className="max-h-24 overflow-auto rounded bg-[var(--noryth-bg-canvas)] p-1.5 font-mono text-[10px] text-[var(--noryth-text-secondary)]">
+                    {action.payload.content.slice(0, 400)}
+                  </pre>
                 </div>
               ) : action.payload.kind === "renameProposal" ? (
                 <div className="space-y-1">
@@ -150,7 +207,7 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 font-medium text-[var(--noryth-text-primary)]">
                     <Terminal className="h-3.5 w-3.5 text-[var(--noryth-warning)]" />
-                    <span>Run Command</span>
+                    <span>Run Command (30s timeout, user privileges)</span>
                   </div>
                   <code className="block rounded bg-[var(--noryth-bg-canvas)] px-2 py-1 font-mono text-[11px] text-[var(--noryth-text-secondary)]">
                     {action.payload.command}

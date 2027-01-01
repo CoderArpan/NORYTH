@@ -191,8 +191,14 @@ export type PendingActionPayload =
       kind: "editProposal";
       relativePath: string;
       originalContent: string;
+      originalHash: string;
       proposedContent: string;
       summary: string;
+    }
+  | {
+      kind: "createProposal";
+      relativePath: string;
+      content: string;
     }
   | {
       kind: "renameProposal";
@@ -212,12 +218,15 @@ export interface CommandExecutionOutput {
   exitCode: number;
   stdout: string;
   stderr: string;
+  timedOut: boolean;
 }
 
 export interface PendingAgentAction {
   id: string;
   status: PendingActionStatus;
   createdAtMs: number;
+  workspaceRoot: string;
+  workspaceName: string;
   payload: PendingActionPayload;
   executionOutput?: CommandExecutionOutput | null;
 }

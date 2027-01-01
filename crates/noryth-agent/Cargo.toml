@@ -10,4 +10,5 @@ noryth-filesystem = { path = "../noryth-filesystem" }
 noryth-language = { path = "../noryth-language" }
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.10"
 uuid.workspace = true

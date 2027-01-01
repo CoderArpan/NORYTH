@@ -61,5 +61,8 @@ jobs:
       - name: Production frontend build
         run: pnpm build
 
+      - name: Dependency audit (frontend high/critical)
+        run: pnpm audit --audit-level=high
+
       - name: Build Tauri desktop binary (no bundle)
         run: pnpm --filter @noryth/desktop tauri build --no-bundle

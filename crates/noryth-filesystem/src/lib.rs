@@ -10,6 +10,12 @@ use std::path::{Component, Path, PathBuf};
 pub const MAX_FILE_SIZE_BYTES: u64 = 10 * 1024 * 1024;
 /// Maximum file size (1 MiB) scanned per file during workspace text search.
 pub const MAX_SEARCH_FILE_BYTES: u64 = 1024 * 1024;
+/// Maximum number of files scanned during a single workspace text search.
+pub const MAX_SEARCH_FILES: usize = 2_000;
+/// Maximum total bytes read across all files during a single workspace text search (32 MiB).
+pub const MAX_SEARCH_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
+/// Maximum directory traversal depth during workspace text search.
+pub const MAX_SEARCH_DEPTH: usize = 16;
 /// Maximum directory entries returned in a single tree scan to protect UI responsiveness.
 pub const MAX_TREE_ENTRIES: usize = 5_000;
 
@@ -255,12 +261,7 @@ impl WorkspaceFs {
 
         let mut opts = OpenOptions::new();
         opts.read(true);
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::OpenOptionsExt;
-            // FILE_FLAG_OPEN_REPARSE_POINT prevents silently following a swapped reparse point.
-            opts.custom_flags(0x0020_0000);
-        }
+        apply_no_follow_flags(&mut opts);
 
         let file = opts.open(&abs)?;
         let metadata = file.metadata()?;
@@ -323,11 +324,7 @@ impl WorkspaceFs {
 
         let mut opts = OpenOptions::new();
         opts.write(true).create(true).truncate(true);
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::OpenOptionsExt;
-            opts.custom_flags(0x0020_0000);
-        }
+        apply_no_follow_flags(&mut opts);
 
         let mut file: File = opts.open(&abs)?;
         if file.metadata()?.file_type().is_symlink() {
@@ -339,11 +336,22 @@ impl WorkspaceFs {
     }
 
     pub fn create_file(&self, relative: &str) -> NorythResult<FileNode> {
+        let rel = validate_relative_path(relative)?;
         let abs = self.resolve_new(relative)?;
-        if abs.exists() {
-            return Err(NorythError::AlreadyExists(relative.to_string()));
+        self.verify_no_escaping_symlinks(&rel)?;
+
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        apply_no_follow_flags(&mut opts);
+
+        match opts.open(&abs) {
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                return Err(NorythError::AlreadyExists(relative.to_string()));
+            }
+            Err(e) => return Err(e.into()),
         }
-        fs::write(&abs, b"")?;
+
         let name = abs
             .file_name()
             .and_then(|n| n.to_str())
@@ -424,16 +432,19 @@ impl WorkspaceFs {
 
         let mut matches = Vec::new();
         let mut files_searched = 0usize;
+        let mut total_bytes_read = 0u64;
         let mut truncated = false;
 
         self.search_dir_recursive(
             &self.root,
             Path::new(""),
+            0,
             &needle,
             case_sensitive,
             limit,
             &mut matches,
             &mut files_searched,
+            &mut total_bytes_read,
             &mut truncated,
         )?;
 
@@ -449,20 +460,28 @@ impl WorkspaceFs {
         &self,
         abs_dir: &Path,
         rel_dir: &Path,
+        depth: usize,
         needle: &str,
         case_sensitive: bool,
         limit: usize,
         matches: &mut Vec<SearchMatch>,
         files_searched: &mut usize,
+        total_bytes_read: &mut u64,
         truncated: &mut bool,
     ) -> NorythResult<()> {
-        if *truncated {
+        if *truncated || depth > MAX_SEARCH_DEPTH {
+            if depth > MAX_SEARCH_DEPTH {
+                *truncated = true;
+            }
             return Ok(());
         }
 
         let entries = fs::read_dir(abs_dir)?;
         for entry_res in entries {
-            if matches.len() >= limit {
+            if matches.len() >= limit
+                || *files_searched >= MAX_SEARCH_FILES
+                || *total_bytes_read >= MAX_SEARCH_TOTAL_BYTES
+            {
                 *truncated = true;
                 break;
             }
@@ -486,15 +505,20 @@ impl WorkspaceFs {
                 self.search_dir_recursive(
                     &entry.path(),
                     &rel_path,
+                    depth + 1,
                     needle,
                     case_sensitive,
                     limit,
                     matches,
                     files_searched,
+                    total_bytes_read,
                     truncated,
                 )?;
             } else if file_type.is_file() {
-                let Ok(file) = File::open(entry.path()) else {
+                let mut opts = OpenOptions::new();
+                opts.read(true);
+                apply_no_follow_flags(&mut opts);
+                let Ok(file) = opts.open(entry.path()) else {
                     continue;
                 };
                 let mut buf = Vec::new();
@@ -505,6 +529,7 @@ impl WorkspaceFs {
                 {
                     continue;
                 }
+                *total_bytes_read += buf.len() as u64;
                 if buf.len() as u64 > MAX_SEARCH_FILE_BYTES || buf.contains(&0) {
                     continue;
                 }
@@ -541,6 +566,20 @@ impl WorkspaceFs {
         }
 
         Ok(())
+    }
+}
+
+fn apply_no_follow_flags(opts: &mut OpenOptions) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_FLAG_OPEN_REPARSE_POINT prevents silently following a swapped reparse point.
+        opts.custom_flags(0x0020_0000);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.custom_flags(libc::O_NOFOLLOW);
     }
 }
 
