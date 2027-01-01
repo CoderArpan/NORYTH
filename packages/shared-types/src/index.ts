@@ -74,6 +74,7 @@ export type IpcErrorCode =
   | "INVALID_UTF8"
   | "INVALID_INPUT"
   | "TERMINAL_ERROR"
+  | "AI_ERROR"
   | "SETTINGS_ERROR"
   | "IO_ERROR";
 

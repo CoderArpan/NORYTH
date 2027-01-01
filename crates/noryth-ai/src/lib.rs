@@ -221,7 +221,10 @@ impl Default for AiGateway {
 impl AiGateway {
     pub fn new() -> Self {
         let client = Client::builder()
-            .timeout(Duration::from_secs(90))
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(Duration::from_secs(300))
+            .pool_max_idle_per_host(0)
+            .no_proxy()
             .build()
             .unwrap_or_else(|_| Client::new());
         Self { client }
@@ -242,15 +245,27 @@ impl AiGateway {
         }
 
         let url = format!("{clean}/api/tags");
-        let resp = self
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|e| NorythError::Terminal(format!("Ollama request failed: {e}")))?;
+        let resp = match self.client.get(&url).send().await {
+            Ok(r) => r,
+            Err(e) if e.is_connect() && clean.contains("://localhost") => {
+                let fallback = format!(
+                    "{}/api/tags",
+                    clean.replacen("://localhost", "://127.0.0.1", 1)
+                );
+                self.client.get(fallback).send().await.map_err(|err| {
+                    NorythError::Ai(format!("Ollama request failed: {}", format_err(&err)))
+                })?
+            }
+            Err(e) => {
+                return Err(NorythError::Ai(format!(
+                    "Ollama request failed: {}",
+                    format_err(&e)
+                )));
+            }
+        };
 
         if !resp.status().is_success() {
-            return Err(NorythError::Terminal(format!(
+            return Err(NorythError::Ai(format!(
                 "Ollama returned HTTP {}",
                 resp.status()
             )));
@@ -259,7 +274,7 @@ impl AiGateway {
         let parsed: TagsResponse = resp
             .json()
             .await
-            .map_err(|e| NorythError::Settings(format!("invalid Ollama response: {e}")))?;
+            .map_err(|e| NorythError::Ai(format!("invalid Ollama response: {e}")))?;
 
         Ok(parsed.models.into_iter().map(|m| m.name).collect())
     }
@@ -309,26 +324,41 @@ impl AiGateway {
             "options": { "temperature": config.temperature }
         });
 
-        let resp = self
-            .client
-            .post(format!("{}/api/chat", config.base_url))
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| NorythError::Terminal(format!("Ollama chat failed: {e}")))?;
+        let url = format!("{}/api/chat", config.base_url);
+        let resp = match self.client.post(&url).json(&body).send().await {
+            Ok(r) => r,
+            Err(e) if e.is_connect() && config.base_url.contains("://localhost") => {
+                let fallback = format!(
+                    "{}/api/chat",
+                    config.base_url.replacen("://localhost", "://127.0.0.1", 1)
+                );
+                self.client
+                    .post(fallback)
+                    .json(&body)
+                    .send()
+                    .await
+                    .map_err(|err| {
+                        NorythError::Ai(format!("Ollama chat failed: {}", format_err(&err)))
+                    })?
+            }
+            Err(e) => {
+                return Err(NorythError::Ai(format!(
+                    "Ollama chat failed: {}",
+                    format_err(&e)
+                )));
+            }
+        };
 
         if !resp.status().is_success() {
             let status = resp.status();
             let err_text = resp.text().await.unwrap_or_default();
-            return Err(NorythError::Terminal(format!(
-                "Ollama HTTP {status}: {err_text}"
-            )));
+            return Err(NorythError::Ai(format!("Ollama HTTP {status}: {err_text}")));
         }
 
         let parsed: OllamaResp = resp
             .json()
             .await
-            .map_err(|e| NorythError::Settings(format!("invalid Ollama chat response: {e}")))?;
+            .map_err(|e| NorythError::Ai(format!("invalid Ollama chat response: {e}")))?;
 
         Ok(AiChatResponse {
             content: parsed.message.content,
@@ -371,15 +401,17 @@ impl AiGateway {
             req = req.bearer_auth(key);
         }
 
-        let resp = req
-            .send()
-            .await
-            .map_err(|e| NorythError::Terminal(format!("OpenAI-compatible request failed: {e}")))?;
+        let resp = req.send().await.map_err(|e| {
+            NorythError::Ai(format!(
+                "OpenAI-compatible request failed: {}",
+                format_err(&e)
+            ))
+        })?;
 
         if !resp.status().is_success() {
             let status = resp.status();
             let err_text = resp.text().await.unwrap_or_default();
-            return Err(NorythError::Terminal(format!(
+            return Err(NorythError::Ai(format!(
                 "OpenAI-compatible HTTP {status}: {err_text}"
             )));
         }
@@ -450,12 +482,14 @@ impl AiGateway {
             .json(&body)
             .send()
             .await
-            .map_err(|e| NorythError::Terminal(format!("Anthropic request failed: {e}")))?;
+            .map_err(|e| {
+                NorythError::Ai(format!("Anthropic request failed: {}", format_err(&e)))
+            })?;
 
         if !resp.status().is_success() {
             let status = resp.status();
             let err_text = resp.text().await.unwrap_or_default();
-            return Err(NorythError::Terminal(format!(
+            return Err(NorythError::Ai(format!(
                 "Anthropic HTTP {status}: {err_text}"
             )));
         }
@@ -550,14 +584,12 @@ impl AiGateway {
             .json(&body)
             .send()
             .await
-            .map_err(|e| NorythError::Terminal(format!("Gemini request failed: {e}")))?;
+            .map_err(|e| NorythError::Ai(format!("Gemini request failed: {}", format_err(&e))))?;
 
         if !resp.status().is_success() {
             let status = resp.status();
             let err_text = resp.text().await.unwrap_or_default();
-            return Err(NorythError::Terminal(format!(
-                "Gemini HTTP {status}: {err_text}"
-            )));
+            return Err(NorythError::Ai(format!("Gemini HTTP {status}: {err_text}")));
         }
 
         let parsed: GeminiResp = resp
@@ -584,6 +616,17 @@ impl AiGateway {
             provider: config.provider,
         })
     }
+}
+
+fn format_err(err: &dyn std::error::Error) -> String {
+    let mut msg = err.to_string();
+    let mut src = err.source();
+    while let Some(cause) = src {
+        msg.push_str(": ");
+        msg.push_str(&cause.to_string());
+        src = cause.source();
+    }
+    msg
 }
 
 #[cfg(test)]
