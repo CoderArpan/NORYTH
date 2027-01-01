@@ -1,0 +1,191 @@
+use crate::filesystem::WorkspaceState;
+use crate::security::{validate_terminal_size, IpcError};
+use crate::terminal::TerminalState;
+use noryth_core::EditorSettings;
+use noryth_filesystem::{FileDocument, FileNode, WorkspaceInfo};
+use noryth_settings::SettingsStore;
+use noryth_terminal::{list_available_shells, ShellProfile, TerminalSessionInfo};
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, State};
+
+pub struct SettingsState {
+    pub store: SettingsStore,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TerminalOutputPayload {
+    session_id: String,
+    data: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TerminalExitPayload {
+    session_id: String,
+}
+
+#[tauri::command]
+pub fn open_workspace(
+    path: String,
+    state: State<'_, WorkspaceState>,
+) -> Result<WorkspaceInfo, IpcError> {
+    state.set_workspace(&PathBuf::from(path))
+}
+
+#[tauri::command]
+pub fn get_workspace_info(
+    state: State<'_, WorkspaceState>,
+) -> Result<Option<WorkspaceInfo>, IpcError> {
+    state.info()
+}
+
+#[tauri::command]
+pub fn list_workspace_tree(
+    max_depth: Option<usize>,
+    state: State<'_, WorkspaceState>,
+) -> Result<Vec<FileNode>, IpcError> {
+    let depth = max_depth.unwrap_or(6).min(12);
+    state.with_workspace(|ws| ws.list_tree(depth))
+}
+
+#[tauri::command]
+pub fn read_workspace_file(
+    relative_path: String,
+    state: State<'_, WorkspaceState>,
+) -> Result<FileDocument, IpcError> {
+    state.with_workspace(|ws| ws.read_file(&relative_path))
+}
+
+#[tauri::command]
+pub fn write_workspace_file(
+    relative_path: String,
+    content: String,
+    state: State<'_, WorkspaceState>,
+) -> Result<u64, IpcError> {
+    state.with_workspace(|ws| ws.write_file(&relative_path, &content))
+}
+
+#[tauri::command]
+pub fn create_workspace_file(
+    relative_path: String,
+    state: State<'_, WorkspaceState>,
+) -> Result<FileNode, IpcError> {
+    state.with_workspace(|ws| ws.create_file(&relative_path))
+}
+
+#[tauri::command]
+pub fn create_workspace_dir(
+    relative_path: String,
+    state: State<'_, WorkspaceState>,
+) -> Result<FileNode, IpcError> {
+    state.with_workspace(|ws| ws.create_dir(&relative_path))
+}
+
+#[tauri::command]
+pub fn rename_workspace_entry(
+    from_relative: String,
+    to_relative: String,
+    state: State<'_, WorkspaceState>,
+) -> Result<String, IpcError> {
+    state.with_workspace(|ws| ws.rename(&from_relative, &to_relative))
+}
+
+#[tauri::command]
+pub fn delete_workspace_entry(
+    relative_path: String,
+    state: State<'_, WorkspaceState>,
+) -> Result<(), IpcError> {
+    state.with_workspace(|ws| ws.delete(&relative_path))
+}
+
+#[tauri::command]
+pub fn get_settings(state: State<'_, SettingsState>) -> Result<EditorSettings, IpcError> {
+    state.store.load().map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn update_settings(
+    settings: EditorSettings,
+    state: State<'_, SettingsState>,
+) -> Result<EditorSettings, IpcError> {
+    state.store.save(&settings).map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn list_terminal_shells() -> Vec<ShellProfile> {
+    list_available_shells()
+}
+
+#[tauri::command]
+pub fn spawn_terminal(
+    cols: u16,
+    rows: u16,
+    shell_id: Option<String>,
+    app: AppHandle,
+    workspace: State<'_, WorkspaceState>,
+    terminal: State<'_, TerminalState>,
+) -> Result<TerminalSessionInfo, IpcError> {
+    let (cols, rows) = validate_terminal_size(cols, rows)?;
+    let cwd = workspace
+        .with_workspace(|ws| Ok(ws.root().to_path_buf()))
+        .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+
+    let app_out = app.clone();
+    let app_exit = app;
+
+    terminal
+        .manager
+        .create_session(
+            &cwd,
+            cols,
+            rows,
+            shell_id.as_deref(),
+            Arc::new(move |session_id, data| {
+                let _ = app_out.emit(
+                    "terminal-output",
+                    TerminalOutputPayload { session_id, data },
+                );
+            }),
+            Arc::new(move |session_id| {
+                let _ = app_exit.emit("terminal-exit", TerminalExitPayload { session_id });
+            }),
+        )
+        .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn write_terminal(
+    session_id: String,
+    data: String,
+    terminal: State<'_, TerminalState>,
+) -> Result<(), IpcError> {
+    terminal
+        .manager
+        .write(&session_id, &data)
+        .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn resize_terminal(
+    session_id: String,
+    cols: u16,
+    rows: u16,
+    terminal: State<'_, TerminalState>,
+) -> Result<(), IpcError> {
+    let (cols, rows) = validate_terminal_size(cols, rows)?;
+    terminal
+        .manager
+        .resize(&session_id, cols, rows)
+        .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn close_terminal(
+    session_id: String,
+    terminal: State<'_, TerminalState>,
+) -> Result<(), IpcError> {
+    terminal.manager.close(&session_id).map_err(IpcError::from)
+}

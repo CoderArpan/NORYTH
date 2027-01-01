@@ -1,0 +1,60 @@
+:root,
+[data-theme="dark"] {
+  --noryth-bg-canvas: #090a0d;
+  --noryth-bg-surface: rgba(16, 18, 24, 0.72);
+  --noryth-bg-elevated: rgba(24, 27, 36, 0.78);
+  --noryth-bg-hover: rgba(255, 255, 255, 0.06);
+  --noryth-bg-active: rgba(255, 255, 255, 0.11);
+
+  --noryth-border-subtle: rgba(255, 255, 255, 0.08);
+  --noryth-border-strong: rgba(255, 255, 255, 0.15);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.12);
+
+  --noryth-text-primary: #f4f4f5;
+  --noryth-text-secondary: #a1a1aa;
+  --noryth-text-muted: #71717a;
+
+  /* Refined frosted platinum accent — zero electric blue/cyan */
+  --noryth-accent: #e4e4e7;
+  --noryth-accent-foreground: #090a0d;
+  --noryth-accent-muted: rgba(255, 255, 255, 0.09);
+  --noryth-accent-strong: #ffffff;
+
+  --noryth-warning: #fbbf24;
+  --noryth-danger: #fb7185;
+  --noryth-success: #34d399;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="light"] {
+  --noryth-bg-canvas: #eceef2;
+  --noryth-bg-surface: rgba(241, 243, 247, 0.84);
+  --noryth-bg-elevated: rgba(245, 246, 249, 0.92);
+  --noryth-bg-hover: rgba(15, 23, 42, 0.055);
+  --noryth-bg-active: rgba(15, 23, 42, 0.10);
+
+  --noryth-border-subtle: rgba(15, 23, 42, 0.09);
+  --noryth-border-strong: rgba(15, 23, 42, 0.17);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.65);
+
+  --noryth-text-primary: #18181b;
+  --noryth-text-secondary: #52525b;
+  --noryth-text-muted: #a1a1aa;
+
+  /* Refined deep graphite accent */
+  --noryth-accent: #27272a;
+  --noryth-accent-foreground: #fafafa;
+  --noryth-accent-muted: rgba(24, 24, 27, 0.08);
+  --noryth-accent-strong: #09090b;
+
+  --noryth-warning: #d97706;
+  --noryth-danger: #e11d48;
+  --noryth-success: #059669;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}

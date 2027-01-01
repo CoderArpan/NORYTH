@@ -1,0 +1,478 @@
+use noryth_core::{NorythError, NorythResult};
+use noryth_language::{detect_language, LanguageId};
+use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+/// Maximum file size (10 MiB) allowed for editor read/write operations.
+pub const MAX_FILE_SIZE_BYTES: u64 = 10 * 1024 * 1024;
+/// Maximum directory entries returned in a single tree scan to protect UI responsiveness.
+pub const MAX_TREE_ENTRIES: usize = 5_000;
+
+const IGNORED_DIRS: &[&str] = &[".git", "node_modules", "target", ".next", "dist"];
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileNode {
+    pub name: String,
+    /// Normalized workspace-relative path using forward slashes.
+    pub path: String,
+    pub is_dir: bool,
+    pub children: Option<Vec<FileNode>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDocument {
+    pub path: String,
+    pub name: String,
+    pub content: String,
+    pub language: LanguageId,
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceInfo {
+    pub name: String,
+    pub root_path: String,
+}
+
+/// Workspace-scoped filesystem service with strict path traversal protection.
+#[derive(Debug, Clone)]
+pub struct WorkspaceFs {
+    root: PathBuf,
+}
+
+impl WorkspaceFs {
+    /// Opens an existing directory as a workspace root, canonicalizing its path.
+    pub fn open(root: &Path) -> NorythResult<Self> {
+        if !root.exists() {
+            return Err(NorythError::NotFound(root.display().to_string()));
+        }
+        if !root.is_dir() {
+            return Err(NorythError::InvalidPath(format!(
+                "{} is not a directory",
+                root.display()
+            )));
+        }
+        let canonical = root.canonicalize()?;
+        Ok(Self { root: canonical })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn info(&self) -> WorkspaceInfo {
+        let name = self
+            .root
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|n| !n.is_empty())
+            .unwrap_or("Workspace")
+            .to_string();
+
+        WorkspaceInfo {
+            name,
+            root_path: self.root.display().to_string(),
+        }
+    }
+
+    /// Resolves a workspace-relative path safely, rejecting traversal, absolute paths,
+    /// drive prefixes, and symlink escapes outside `self.root`.
+    pub fn resolve_existing(&self, relative: &str) -> NorythResult<PathBuf> {
+        let rel = validate_relative_path(relative)?;
+        let candidate = self.root.join(&rel);
+        if !candidate.exists() {
+            return Err(NorythError::NotFound(relative.to_string()));
+        }
+        let canonical = candidate.canonicalize()?;
+        if !canonical.starts_with(&self.root) {
+            return Err(NorythError::PathTraversal(relative.to_string()));
+        }
+        Ok(canonical)
+    }
+
+    /// Resolves a workspace-relative path for a target that does not yet exist.
+    pub fn resolve_new(&self, relative: &str) -> NorythResult<PathBuf> {
+        let rel = validate_relative_path(relative)?;
+        let file_name = rel
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| NorythError::InvalidPath(relative.to_string()))?;
+
+        if file_name.is_empty() || file_name == "." || file_name == ".." {
+            return Err(NorythError::InvalidPath(relative.to_string()));
+        }
+
+        let parent_rel = rel.parent().unwrap_or_else(|| Path::new(""));
+        let parent_abs = if parent_rel.as_os_str().is_empty() {
+            self.root.clone()
+        } else {
+            let p = self.root.join(parent_rel);
+            if !p.exists() {
+                return Err(NorythError::NotFound(parent_rel.display().to_string()));
+            }
+            let canonical_parent = p.canonicalize()?;
+            if !canonical_parent.starts_with(&self.root) {
+                return Err(NorythError::PathTraversal(relative.to_string()));
+            }
+            canonical_parent
+        };
+
+        Ok(parent_abs.join(file_name))
+    }
+
+    /// Lists the workspace file tree up to `max_depth` levels.
+    pub fn list_tree(&self, max_depth: usize) -> NorythResult<Vec<FileNode>> {
+        let mut count = 0usize;
+        self.read_dir_recursive(&self.root, Path::new(""), 0, max_depth, &mut count)
+    }
+
+    fn read_dir_recursive(
+        &self,
+        abs_dir: &Path,
+        rel_dir: &Path,
+        depth: usize,
+        max_depth: usize,
+        count: &mut usize,
+    ) -> NorythResult<Vec<FileNode>> {
+        if depth > max_depth || *count >= MAX_TREE_ENTRIES {
+            return Ok(Vec::new());
+        }
+
+        let mut nodes = Vec::new();
+        let entries = fs::read_dir(abs_dir)?;
+
+        for entry_res in entries {
+            if *count >= MAX_TREE_ENTRIES {
+                break;
+            }
+            let entry = entry_res?;
+            let file_type = entry.file_type()?;
+            let name = entry.file_name().to_string_lossy().to_string();
+            let is_dir = file_type.is_dir();
+
+            if is_dir && IGNORED_DIRS.contains(&name.as_str()) {
+                continue;
+            }
+
+            // Skip symlinks that escape the workspace root.
+            if file_type.is_symlink() {
+                if let Ok(canon) = entry.path().canonicalize() {
+                    if !canon.starts_with(&self.root) {
+                        continue;
+                    }
+                } else {
+                    continue;
+                }
+            }
+
+            *count += 1;
+            let rel_path = if rel_dir.as_os_str().is_empty() {
+                PathBuf::from(&name)
+            } else {
+                rel_dir.join(&name)
+            };
+
+            let children = if is_dir && depth < max_depth {
+                Some(self.read_dir_recursive(
+                    &entry.path(),
+                    &rel_path,
+                    depth + 1,
+                    max_depth,
+                    count,
+                )?)
+            } else if is_dir {
+                Some(Vec::new())
+            } else {
+                None
+            };
+
+            nodes.push(FileNode {
+                name,
+                path: normalize_rel(&rel_path),
+                is_dir,
+                children,
+            });
+        }
+
+        nodes.sort_by(|a, b| match (a.is_dir, b.is_dir) {
+            (true, false) => Ordering::Less,
+            (false, true) => Ordering::Greater,
+            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        });
+
+        Ok(nodes)
+    }
+
+    pub fn read_file(&self, relative: &str) -> NorythResult<FileDocument> {
+        let abs = self.resolve_existing(relative)?;
+        let metadata = fs::metadata(&abs)?;
+        if metadata.is_dir() {
+            return Err(NorythError::InvalidPath(format!(
+                "{relative} is a directory"
+            )));
+        }
+        if metadata.len() > MAX_FILE_SIZE_BYTES {
+            return Err(NorythError::FileTooLarge {
+                size: metadata.len(),
+                limit: MAX_FILE_SIZE_BYTES,
+            });
+        }
+
+        let bytes = fs::read(&abs)?;
+        let content =
+            String::from_utf8(bytes).map_err(|_| NorythError::InvalidUtf8(relative.to_string()))?;
+
+        let name = abs
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(relative)
+            .to_string();
+
+        Ok(FileDocument {
+            path: normalize_rel(Path::new(relative)),
+            name,
+            content,
+            language: detect_language(&abs),
+            size_bytes: metadata.len(),
+        })
+    }
+
+    pub fn write_file(&self, relative: &str, content: &str) -> NorythResult<u64> {
+        let byte_len = content.len() as u64;
+        if byte_len > MAX_FILE_SIZE_BYTES {
+            return Err(NorythError::FileTooLarge {
+                size: byte_len,
+                limit: MAX_FILE_SIZE_BYTES,
+            });
+        }
+
+        let abs = if self.root.join(validate_relative_path(relative)?).exists() {
+            self.resolve_existing(relative)?
+        } else {
+            self.resolve_new(relative)?
+        };
+
+        fs::write(&abs, content.as_bytes())?;
+        Ok(byte_len)
+    }
+
+    pub fn create_file(&self, relative: &str) -> NorythResult<FileNode> {
+        let abs = self.resolve_new(relative)?;
+        if abs.exists() {
+            return Err(NorythError::AlreadyExists(relative.to_string()));
+        }
+        fs::write(&abs, b"")?;
+        let name = abs
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        Ok(FileNode {
+            name,
+            path: normalize_rel(Path::new(relative)),
+            is_dir: false,
+            children: None,
+        })
+    }
+
+    pub fn create_dir(&self, relative: &str) -> NorythResult<FileNode> {
+        let abs = self.resolve_new(relative)?;
+        if abs.exists() {
+            return Err(NorythError::AlreadyExists(relative.to_string()));
+        }
+        fs::create_dir(&abs)?;
+        let name = abs
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        Ok(FileNode {
+            name,
+            path: normalize_rel(Path::new(relative)),
+            is_dir: true,
+            children: Some(Vec::new()),
+        })
+    }
+
+    pub fn rename(&self, from_relative: &str, to_relative: &str) -> NorythResult<String> {
+        let from_abs = self.resolve_existing(from_relative)?;
+        let to_abs = self.resolve_new(to_relative)?;
+        if to_abs.exists() {
+            return Err(NorythError::AlreadyExists(to_relative.to_string()));
+        }
+        fs::rename(&from_abs, &to_abs)?;
+        Ok(normalize_rel(Path::new(to_relative)))
+    }
+
+    pub fn delete(&self, relative: &str) -> NorythResult<()> {
+        let abs = self.resolve_existing(relative)?;
+        if abs == self.root {
+            return Err(NorythError::PermissionDenied(
+                "cannot delete workspace root".to_string(),
+            ));
+        }
+        if abs.is_dir() {
+            fs::remove_dir_all(&abs)?;
+        } else {
+            fs::remove_file(&abs)?;
+        }
+        Ok(())
+    }
+}
+
+fn validate_relative_path(relative: &str) -> NorythResult<PathBuf> {
+    if relative.is_empty() || relative.chars().any(|c| c == '\0' || c.is_control()) {
+        return Err(NorythError::InvalidPath(
+            "empty or control-character path".to_string(),
+        ));
+    }
+
+    let path = Path::new(relative);
+    if path.is_absolute() {
+        return Err(NorythError::PathTraversal(relative.to_string()));
+    }
+
+    let mut clean = PathBuf::new();
+    for comp in path.components() {
+        match comp {
+            Component::Normal(part) => {
+                let name = part.to_string_lossy();
+                if is_reserved_windows_name(&name) {
+                    return Err(NorythError::InvalidPath(format!(
+                        "reserved OS filename: {name}"
+                    )));
+                }
+                clean.push(part);
+            }
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(NorythError::PathTraversal(relative.to_string()));
+            }
+        }
+    }
+
+    if clean.as_os_str().is_empty() {
+        return Err(NorythError::InvalidPath(relative.to_string()));
+    }
+
+    Ok(clean)
+}
+
+fn is_reserved_windows_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name).to_ascii_uppercase();
+    matches!(
+        stem.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    )
+}
+
+fn normalize_rel(path: &Path) -> String {
+    path.components()
+        .filter_map(|c| match c {
+            Component::Normal(s) => Some(s.to_string_lossy().to_string()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn make_temp_workspace(suffix: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("noryth_fs_{suffix}_{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn rejects_path_traversal_and_absolute_paths() {
+        let root = make_temp_workspace("traversal");
+        let ws = WorkspaceFs::open(&root).unwrap();
+
+        assert!(matches!(
+            ws.resolve_new("../escape.txt"),
+            Err(NorythError::PathTraversal(_))
+        ));
+        assert!(matches!(
+            ws.resolve_new("sub/../../escape.txt"),
+            Err(NorythError::PathTraversal(_))
+        ));
+        assert!(matches!(
+            ws.resolve_new("/etc/passwd"),
+            Err(NorythError::PathTraversal(_))
+        ));
+        assert!(matches!(
+            ws.resolve_new("CON.txt"),
+            Err(NorythError::InvalidPath(_))
+        ));
+        assert!(matches!(
+            ws.rename("nonexistent", "../escape.txt"),
+            Err(NorythError::NotFound(_)) | Err(NorythError::PathTraversal(_))
+        ));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn crud_operations_and_tree_listing() {
+        let root = make_temp_workspace("crud");
+        let ws = WorkspaceFs::open(&root).unwrap();
+
+        ws.create_dir("src").unwrap();
+        ws.create_file("src/main.rs").unwrap();
+        ws.write_file("src/main.rs", "fn main() {}").unwrap();
+
+        let doc = ws.read_file("src/main.rs").unwrap();
+        assert_eq!(doc.content, "fn main() {}");
+        assert_eq!(doc.language, LanguageId::Rust);
+
+        let tree = ws.list_tree(4).unwrap();
+        assert_eq!(tree.len(), 1);
+        assert_eq!(tree[0].name, "src");
+        assert!(tree[0].is_dir);
+        assert_eq!(tree[0].children.as_ref().unwrap()[0].path, "src/main.rs");
+
+        let renamed = ws.rename("src/main.rs", "src/lib.rs").unwrap();
+        assert_eq!(renamed, "src/lib.rs");
+        assert!(ws.read_file("src/main.rs").is_err());
+        assert_eq!(ws.read_file("src/lib.rs").unwrap().content, "fn main() {}");
+
+        ws.delete("src/lib.rs").unwrap();
+        assert!(ws.read_file("src/lib.rs").is_err());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+}

@@ -1,0 +1,4 @@
+* @noryth-editor/maintainers
+/crates/ @noryth-editor/rust-maintainers
+/apps/desktop/src-tauri/ @noryth-editor/rust-maintainers
+/docs/SECURITY.md @noryth-editor/security

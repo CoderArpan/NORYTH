@@ -1,0 +1,10 @@
+[package]
+name = "noryth-settings"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+noryth-core = { path = "../noryth-core" }
+serde.workspace = true
+serde_json.workspace = true

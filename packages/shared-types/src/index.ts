@@ -1,0 +1,123 @@
+export type ThemeMode = "dark" | "light";
+
+export type LanguageId =
+  | "rust"
+  | "typescript"
+  | "tsx"
+  | "javascript"
+  | "jsx"
+  | "python"
+  | "go"
+  | "cpp"
+  | "java"
+  | "php"
+  | "sql"
+  | "json"
+  | "markdown"
+  | "html"
+  | "css"
+  | "xml"
+  | "toml"
+  | "yaml"
+  | "shell"
+  | "dockerfile"
+  | "plaintext";
+
+export interface EditorSettings {
+  theme: ThemeMode;
+  fontSize: number;
+  tabSize: number;
+  wordWrap: boolean;
+  lineNumbers: boolean;
+  insertSpaces: boolean;
+}
+
+export interface FileNode {
+  name: string;
+  path: string;
+  isDir: boolean;
+  children: FileNode[] | null;
+}
+
+export interface FileDocument {
+  path: string;
+  name: string;
+  content: string;
+  language: LanguageId;
+  sizeBytes: number;
+}
+
+export interface WorkspaceInfo {
+  name: string;
+  rootPath: string;
+}
+
+export interface ShellProfile {
+  id: string;
+  label: string;
+  program: string;
+}
+
+export interface TerminalSessionInfo {
+  id: string;
+  shell: string;
+  cwd: string;
+}
+
+export type IpcErrorCode =
+  | "INVALID_PATH"
+  | "PATH_TRAVERSAL"
+  | "NOT_FOUND"
+  | "ALREADY_EXISTS"
+  | "PERMISSION_DENIED"
+  | "FILE_TOO_LARGE"
+  | "INVALID_UTF8"
+  | "INVALID_INPUT"
+  | "TERMINAL_ERROR"
+  | "SETTINGS_ERROR"
+  | "IO_ERROR";
+
+export interface IpcError {
+  code: IpcErrorCode;
+  message: string;
+}
+
+export interface TerminalOutputEvent {
+  sessionId: string;
+  data: string;
+}
+
+export interface TerminalExitEvent {
+  sessionId: string;
+}
+
+export interface EditorTab {
+  path: string;
+  name: string;
+  language: LanguageId;
+  content: string;
+  savedContent: string;
+  isDirty: boolean;
+  cursorLine: number;
+  cursorColumn: number;
+}
+
+export type BottomPanelTab = "terminal" | "problems" | "output";
+
+export type SidebarView = "explorer" | "search" | "settings";
+
+export interface CommandItem {
+  id: string;
+  label: string;
+  category: string;
+  shortcut?: string;
+  action: () => void | Promise<void>;
+}
+
+export interface DiagnosticItem {
+  id: string;
+  severity: "error" | "warning" | "info";
+  message: string;
+  file?: string;
+  line?: number;
+}

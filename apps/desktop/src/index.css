@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@source "../../../packages/design-system/src";
+@source "../../../packages/editor-ui/src";
+@import "@noryth/design-system/src/tokens.css";
+@import "@xterm/xterm/css/xterm.css";
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--noryth-bg-canvas);
+  color: var(--noryth-text-primary);
+  font-family: var(--noryth-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Liquid Glass surfaces */
+.noryth-glass {
+  background-color: var(--noryth-bg-surface);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 1px 0 var(--noryth-glass-specular);
+}
+
+.noryth-glass-elevated {
+  background-color: var(--noryth-bg-elevated);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 var(--noryth-glass-specular),
+    0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+.noryth-ambient-canvas {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.035), transparent 42%),
+    radial-gradient(circle at 84% 86%, rgba(255, 255, 255, 0.025), transparent 44%);
+}
+
+@keyframes norythModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes norythFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.noryth-modal-in {
+  animation: norythModalIn 180ms var(--noryth-ease-liquid) forwards;
+}
+
+.noryth-fade-slide {
+  animation: norythFadeSlide 200ms var(--noryth-ease-liquid) forwards;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--noryth-border-strong);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--noryth-text-muted);
+}
