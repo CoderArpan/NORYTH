@@ -6,7 +6,7 @@ import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
 
 export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: number }) {
-  const { refreshTree, reloadOpenTab, appendOutput } = useWorkbenchStore();
+  const { refreshTree, reloadOpenTab, closeTab, appendOutput } = useWorkbenchStore();
   const [pending, setPending] = useState<PendingAgentAction[]>([]);
   const [audit, setAudit] = useState<AgentAuditEntry[]>([]);
   const [showAudit, setShowAudit] = useState(false);
@@ -38,6 +38,15 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
         appendOutput(`Agent edit approved & applied: ${approved.payload.relativePath}`);
         await refreshTree();
         await reloadOpenTab(approved.payload.relativePath);
+      } else if (approved.payload.kind === "renameProposal") {
+        appendOutput(
+          `Agent rename approved: ${approved.payload.fromRelative} -> ${approved.payload.toRelative}`,
+        );
+        await refreshTree();
+      } else if (approved.payload.kind === "deleteProposal") {
+        appendOutput(`Agent delete approved: ${approved.payload.relativePath}`);
+        closeTab(approved.payload.relativePath);
+        await refreshTree();
       } else {
         appendOutput(`Agent command approved: ${approved.payload.command}`);
       }
@@ -93,6 +102,26 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
                   </div>
                   <p className="text-[11px] text-[var(--noryth-text-muted)]">
                     {action.payload.summary}
+                  </p>
+                </div>
+              ) : action.payload.kind === "renameProposal" ? (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 font-medium text-[var(--noryth-text-primary)]">
+                    <FileDiff className="h-3.5 w-3.5 text-[var(--noryth-warning)]" />
+                    <span>Rename Entry</span>
+                  </div>
+                  <p className="truncate text-[11px] text-[var(--noryth-text-muted)]">
+                    {action.payload.fromRelative} → {action.payload.toRelative}
+                  </p>
+                </div>
+              ) : action.payload.kind === "deleteProposal" ? (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 font-medium text-[var(--noryth-danger)]">
+                    <X className="h-3.5 w-3.5" />
+                    <span>Delete Entry</span>
+                  </div>
+                  <p className="truncate text-[11px] text-[var(--noryth-text-muted)]">
+                    {action.payload.relativePath}
                   </p>
                 </div>
               ) : (

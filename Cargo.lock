@@ -1848,6 +1848,7 @@ version = "0.1.0-alpha"
 dependencies = [
  "noryth-core",
  "noryth-filesystem",
+ "noryth-language",
  "serde",
  "serde_json",
  "uuid",

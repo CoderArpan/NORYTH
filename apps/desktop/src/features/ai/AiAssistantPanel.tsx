@@ -72,6 +72,23 @@ function flattenPaths(nodes: FileNode[], limit = 100): string[] {
   return out;
 }
 
+const KNOWN_TOOLS = new Set([
+  "readFile",
+  "listFiles",
+  "searchText",
+  "getFileInfo",
+  "proposeEdit",
+  "createFile",
+  "renameEntry",
+  "deleteEntry",
+  "gitStatus",
+  "gitDiff",
+  "gitLog",
+  "gitBranches",
+  "runCommand",
+  "listTools",
+]);
+
 function tryParseToolCall(text: string): AgentToolRequest | null {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = (fenced ? fenced[1] : text).trim();
@@ -80,11 +97,7 @@ function tryParseToolCall(text: string): AgentToolRequest | null {
   if (start === -1 || end <= start) return null;
   try {
     const parsed = JSON.parse(candidate.slice(start, end + 1)) as Partial<AgentToolRequest>;
-    if (
-      parsed &&
-      typeof parsed.tool === "string" &&
-      ["readFile", "listFiles", "searchText", "proposeEdit", "runCommand"].includes(parsed.tool)
-    ) {
+    if (parsed && typeof parsed.tool === "string" && KNOWN_TOOLS.has(parsed.tool)) {
       return parsed as AgentToolRequest;
     }
   } catch {
@@ -238,12 +251,18 @@ export function AiAssistantPanel() {
       sys.push({
         role: "system",
         content: [
-          "You have access to workspace tools. To call a tool, respond ONLY with a single JSON object:",
+          "You have access to sandboxed workspace tools. To call a tool, respond ONLY with a single JSON object:",
           '- {"tool":"readFile","relativePath":"path/to/file"}',
           '- {"tool":"listFiles","maxDepth":4}',
           '- {"tool":"searchText","query":"text","caseSensitive":false}',
+          '- {"tool":"getFileInfo","relativePath":"path/to/file"}',
           '- {"tool":"proposeEdit","relativePath":"path/to/file","newContent":"full file content","summary":"short reason"}',
+          '- {"tool":"createFile","relativePath":"path/to/file","content":"initial content"}',
+          '- {"tool":"renameEntry","fromRelative":"old","toRelative":"new"}',
+          '- {"tool":"deleteEntry","relativePath":"path/to/file"}',
+          '- {"tool":"gitStatus"} | {"tool":"gitDiff"} | {"tool":"gitLog","limit":10} | {"tool":"gitBranches"}',
           '- {"tool":"runCommand","command":"command to run"}',
+          '- {"tool":"listTools"}',
           "When you have the final answer for the user, respond in normal plain text/markdown without a tool JSON block.",
         ].join("\n"),
       });

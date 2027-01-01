@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 noryth-core = { path = "../noryth-core" }
 noryth-filesystem = { path = "../noryth-filesystem" }
+noryth-language = { path = "../noryth-language" }
 serde.workspace = true
 serde_json.workspace = true
 uuid.workspace = true

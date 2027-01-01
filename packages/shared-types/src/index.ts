@@ -172,8 +172,17 @@ export type AgentToolRequest =
   | { tool: "readFile"; relativePath: string }
   | { tool: "listFiles"; maxDepth?: number }
   | { tool: "searchText"; query: string; caseSensitive: boolean }
+  | { tool: "getFileInfo"; relativePath: string }
   | { tool: "proposeEdit"; relativePath: string; newContent: string; summary: string }
-  | { tool: "runCommand"; command: string };
+  | { tool: "createFile"; relativePath: string; content: string }
+  | { tool: "renameEntry"; fromRelative: string; toRelative: string }
+  | { tool: "deleteEntry"; relativePath: string }
+  | { tool: "gitStatus" }
+  | { tool: "gitDiff"; relativePath?: string; staged?: boolean }
+  | { tool: "gitLog"; limit?: number }
+  | { tool: "gitBranches" }
+  | { tool: "runCommand"; command: string }
+  | { tool: "listTools"; category?: string };
 
 export type PendingActionStatus = "pending" | "approved" | "rejected";
 
@@ -184,6 +193,15 @@ export type PendingActionPayload =
       originalContent: string;
       proposedContent: string;
       summary: string;
+    }
+  | {
+      kind: "renameProposal";
+      fromRelative: string;
+      toRelative: string;
+    }
+  | {
+      kind: "deleteProposal";
+      relativePath: string;
     }
   | {
       kind: "commandExecution";
