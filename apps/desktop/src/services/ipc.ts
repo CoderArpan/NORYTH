@@ -10,6 +10,7 @@ import type {
   FileDocument,
   FileNode,
   IpcError,
+  SearchResult,
   ShellProfile,
   TerminalSessionInfo,
   WorkspaceInfo,
@@ -25,6 +26,10 @@ interface NorythCommandContract {
   create_workspace_dir: { args: { relativePath: string }; result: FileNode };
   rename_workspace_entry: { args: { fromRelative: string; toRelative: string }; result: string };
   delete_workspace_entry: { args: { relativePath: string }; result: void };
+  search_workspace_text: {
+    args: { query: string; caseSensitive: boolean; maxResults?: number };
+    result: SearchResult;
+  };
   get_settings: { args: undefined; result: EditorSettings };
   update_settings: { args: { settings: EditorSettings }; result: EditorSettings };
   list_terminal_shells: { args: undefined; result: ShellProfile[] };
@@ -106,6 +111,8 @@ export const norythApi = {
   renameEntry: (fromRelative: string, toRelative: string) =>
     invokeCommand("rename_workspace_entry", { fromRelative, toRelative }),
   deleteEntry: (relativePath: string) => invokeCommand("delete_workspace_entry", { relativePath }),
+  searchText: (query: string, caseSensitive: boolean, maxResults = 200) =>
+    invokeCommand("search_workspace_text", { query, caseSensitive, maxResults }),
   getSettings: () => invokeCommand("get_settings"),
   updateSettings: (settings: EditorSettings) => invokeCommand("update_settings", { settings }),
   listTerminalShells: () => invokeCommand("list_terminal_shells"),

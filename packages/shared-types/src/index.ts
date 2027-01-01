@@ -122,6 +122,19 @@ export interface DiagnosticItem {
   line?: number;
 }
 
+export interface SearchMatch {
+  path: string;
+  line: number;
+  column: number;
+  lineText: string;
+}
+
+export interface SearchResult {
+  matches: SearchMatch[];
+  filesSearched: number;
+  truncated: boolean;
+}
+
 export type AiProviderKind = "ollama" | "openAiCompatible" | "anthropic" | "gemini";
 
 export interface AiConfig {

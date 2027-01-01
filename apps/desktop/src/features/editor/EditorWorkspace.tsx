@@ -8,6 +8,7 @@ export function EditorWorkspace() {
     workspace,
     tabs,
     activeTabPath,
+    jumpTarget,
     settings,
     setActiveTab,
     updateTabContent,
@@ -172,6 +173,7 @@ export function EditorWorkspace() {
           value={activeTab.content}
           language={activeTab.language}
           settings={settings}
+          jumpTarget={jumpTarget?.path === activeTab.path ? jumpTarget : null}
           onChange={(next) => updateTabContent(activeTab.path, next)}
           onCursorChange={(pos) => updateTabCursor(activeTab.path, pos.line, pos.column)}
           onSave={() => void saveTab(activeTab.path)}

@@ -175,6 +175,7 @@ export function CodeMirrorEditor({
   value,
   language,
   settings,
+  jumpTarget,
   onChange,
   onCursorChange,
   onSave,
@@ -279,6 +280,20 @@ export function CodeMirrorEditor({
       ],
     });
   }, [language, settings]);
+
+  // Jump cursor and scroll to target line/column (e.g. from workspace search).
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !jumpTarget) return;
+    const clampedLine = Math.min(Math.max(1, jumpTarget.line), view.state.doc.lines);
+    const lineInfo = view.state.doc.line(clampedLine);
+    const pos = Math.min(lineInfo.from + Math.max(0, jumpTarget.column - 1), lineInfo.to);
+    view.dispatch({
+      selection: { anchor: pos },
+      effects: EditorView.scrollIntoView(pos, { y: "center" }),
+    });
+    view.focus();
+  }, [jumpTarget]);
 
   return <div ref={hostRef} className="h-full w-full overflow-hidden" data-testid="noryth-editor" />;
 }

@@ -43,6 +43,7 @@ pub fn run() {
             commands::create_workspace_dir,
             commands::rename_workspace_entry,
             commands::delete_workspace_entry,
+            commands::search_workspace_text,
             commands::get_settings,
             commands::update_settings,
             commands::list_terminal_shells,

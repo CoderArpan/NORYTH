@@ -1,82 +1,148 @@
-import { useMemo, useState } from "react";
-import { FileText, Search } from "lucide-react";
-import type { FileNode } from "@noryth/shared-types";
+import { useEffect, useMemo, useState } from "react";
+import { CaseSensitive, FileText, Loader2, Search } from "lucide-react";
+import type { SearchMatch, SearchResult } from "@noryth/shared-types";
+import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
 
-function flattenFiles(nodes: FileNode[]): FileNode[] {
-  const result: FileNode[] = [];
-  for (const node of nodes) {
-    if (node.isDir && node.children) {
-      result.push(...flattenFiles(node.children));
-    } else if (!node.isDir) {
-      result.push(node);
-    }
-  }
-  return result;
-}
-
 export function WorkspaceSearchPanel() {
-  const { workspace, tree, openFile, activeTabPath } = useWorkbenchStore();
+  const { workspace, openFileAt } = useWorkbenchStore();
   const [query, setQuery] = useState("");
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<SearchResult | null>(null);
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const files = flattenFiles(tree);
-    if (!q) return files.slice(0, 50);
-    return files
-      .filter((f) => f.path.toLowerCase().includes(q) || f.name.toLowerCase().includes(q))
-      .slice(0, 50);
-  }, [tree, query]);
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!workspace || !trimmed || !isTauriRuntime()) {
+      setResult(null);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      norythApi
+        .searchText(trimmed, caseSensitive, 200)
+        .then((res) => {
+          if (!cancelled) {
+            setResult(res);
+            setLoading(false);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setError(formatIpcError(err));
+            setLoading(false);
+          }
+        });
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [workspace, query, caseSensitive]);
+
+  const grouped = useMemo(() => {
+    const map = new Map<string, SearchMatch[]>();
+    if (!result) return map;
+    for (const m of result.matches) {
+      const list = map.get(m.path);
+      if (list) list.push(m);
+      else map.set(m.path, [m]);
+    }
+    return map;
+  }, [result]);
 
   return (
     <div className="noryth-fade-slide flex h-full flex-col select-none">
-      <div className="flex h-9 shrink-0 items-center border-b border-[var(--noryth-border-subtle)] px-3">
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-[var(--noryth-border-subtle)] px-3">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--noryth-text-secondary)]">
-          File Filter
+          Search
         </span>
+        {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--noryth-accent)]" />}
       </div>
 
       {!workspace ? (
         <div className="p-4 text-xs text-[var(--noryth-text-muted)]">
-          Open a workspace folder to filter files.
+          Open a workspace folder to search across files.
         </div>
       ) : (
         <>
-          <div className="border-b border-[var(--noryth-border-subtle)] p-2">
-            <div className="flex items-center gap-1.5 rounded-md border border-[var(--noryth-border-strong)] bg-[var(--noryth-bg-canvas)] px-2 py-1">
+          <div className="space-y-2 border-b border-[var(--noryth-border-subtle)] p-2">
+            <div className="flex items-center gap-1 rounded-md border border-[var(--noryth-border-strong)] bg-[var(--noryth-bg-canvas)] px-2 py-1">
               <Search className="h-3.5 w-3.5 shrink-0 text-[var(--noryth-text-muted)]" />
               <input
+                autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter by file name or path..."
+                placeholder="Search in workspace (Ctrl+Shift+F)..."
                 className="w-full bg-transparent text-xs text-[var(--noryth-text-primary)] outline-none placeholder:text-[var(--noryth-text-muted)]"
               />
+              <button
+                type="button"
+                title="Match Case"
+                aria-pressed={caseSensitive}
+                onClick={() => setCaseSensitive((v) => !v)}
+                className={`rounded p-0.5 transition-colors ${
+                  caseSensitive
+                    ? "bg-[var(--noryth-accent-muted)] text-[var(--noryth-text-primary)]"
+                    : "text-[var(--noryth-text-muted)] hover:text-[var(--noryth-text-primary)]"
+                }`}
+              >
+                <CaseSensitive className="h-3.5 w-3.5" />
+              </button>
             </div>
+
+            {result && (
+              <div className="text-[10px] text-[var(--noryth-text-muted)]">
+                {result.matches.length} result{result.matches.length === 1 ? "" : "s"} in{" "}
+                {grouped.size} file{grouped.size === 1 ? "" : "s"} ({result.filesSearched} scanned)
+                {result.truncated ? " — truncated" : ""}
+              </div>
+            )}
+            {error && <div className="text-[11px] text-[var(--noryth-danger)]">{error}</div>}
           </div>
 
           <div className="flex-1 overflow-y-auto py-1">
-            {matches.length === 0 ? (
-              <p className="px-3 py-4 text-xs text-[var(--noryth-text-muted)]">No matching files.</p>
+            {!query.trim() ? (
+              <p className="px-3 py-4 text-xs text-[var(--noryth-text-muted)]">
+                Type to search text across all UTF-8 files in the workspace.
+              </p>
+            ) : result && result.matches.length === 0 ? (
+              <p className="px-3 py-4 text-xs text-[var(--noryth-text-muted)]">
+                No matches found.
+              </p>
             ) : (
-              matches.map((file) => (
-                <button
-                  key={file.path}
-                  type="button"
-                  onClick={() => void openFile(file.path)}
-                  className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors ${
-                    activeTabPath === file.path
-                      ? "bg-[var(--noryth-accent-muted)] text-[var(--noryth-text-primary)]"
-                      : "text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
-                  }`}
-                >
-                  <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--noryth-accent)]" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-medium">{file.name}</div>
-                    <div className="truncate text-[10px] text-[var(--noryth-text-muted)]">
-                      {file.path}
-                    </div>
+              Array.from(grouped.entries()).map(([path, items]) => (
+                <div key={path} className="mb-1">
+                  <div className="flex items-center justify-between px-3 py-1 text-[11px] font-medium text-[var(--noryth-text-primary)]">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <FileText className="h-3 w-3 shrink-0 text-[var(--noryth-accent)]" />
+                      <span className="truncate">{path}</span>
+                    </span>
+                    <span className="ml-2 rounded bg-[var(--noryth-bg-hover)] px-1.5 text-[10px] text-[var(--noryth-text-secondary)]">
+                      {items.length}
+                    </span>
                   </div>
-                </button>
+                  {items.map((m, idx) => (
+                    <button
+                      key={`${m.path}:${m.line}:${m.column}:${idx}`}
+                      type="button"
+                      onClick={() => void openFileAt(m.path, m.line, m.column)}
+                      className="flex w-full items-baseline gap-2 px-5 py-1 text-left font-mono text-[11px] text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
+                    >
+                      <span className="shrink-0 text-[10px] text-[var(--noryth-text-muted)]">
+                        {m.line}:
+                      </span>
+                      <span className="truncate">{m.lineText}</span>
+                    </button>
+                  ))}
+                </div>
               ))
             )}
           </div>

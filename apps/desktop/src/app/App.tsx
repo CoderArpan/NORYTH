@@ -58,6 +58,12 @@ export function App() {
         handler: () => useWorkbenchStore.getState().setSidebarView("ai"),
       },
       {
+        key: "f",
+        ctrlOrMeta: true,
+        shift: true,
+        handler: () => useWorkbenchStore.getState().setSidebarView("search"),
+      },
+      {
         key: "j",
         ctrlOrMeta: true,
         handler: () => useWorkbenchStore.getState().toggleBottomPanel("terminal"),

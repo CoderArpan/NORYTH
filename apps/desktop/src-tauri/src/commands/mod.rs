@@ -6,7 +6,7 @@ use noryth_ai::{
     AiStatus,
 };
 use noryth_core::EditorSettings;
-use noryth_filesystem::{FileDocument, FileNode, WorkspaceInfo};
+use noryth_filesystem::{FileDocument, FileNode, SearchResult, WorkspaceInfo};
 use noryth_settings::SettingsStore;
 use noryth_terminal::{list_available_shells, ShellProfile, TerminalSessionInfo};
 use serde::Serialize;
@@ -108,6 +108,17 @@ pub fn delete_workspace_entry(
     state: State<'_, WorkspaceState>,
 ) -> Result<(), IpcError> {
     state.with_workspace(|ws| ws.delete(&relative_path))
+}
+
+#[tauri::command]
+pub fn search_workspace_text(
+    query: String,
+    case_sensitive: bool,
+    max_results: Option<usize>,
+    state: State<'_, WorkspaceState>,
+) -> Result<SearchResult, IpcError> {
+    let limit = max_results.unwrap_or(200);
+    state.with_workspace(|ws| ws.search_text(&query, case_sensitive, limit))
 }
 
 #[tauri::command]

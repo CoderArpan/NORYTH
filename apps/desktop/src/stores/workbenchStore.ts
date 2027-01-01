@@ -26,6 +26,7 @@ interface WorkbenchState {
 
   tabs: EditorTab[];
   activeTabPath: string | null;
+  jumpTarget: { path: string; line: number; column: number; nonce: number } | null;
 
   settings: EditorSettings;
   sidebarVisible: boolean;
@@ -54,6 +55,7 @@ interface WorkbenchState {
   refreshTree: () => Promise<void>;
 
   openFile: (relativePath: string) => Promise<void>;
+  openFileAt: (relativePath: string, line: number, column: number) => Promise<void>;
   setActiveTab: (path: string) => void;
   updateTabContent: (path: string, content: string) => void;
   updateTabCursor: (path: string, line: number, column: number) => void;
@@ -79,6 +81,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
 
   tabs: [],
   activeTabPath: null,
+  jumpTarget: null,
 
   settings: DEFAULT_SETTINGS,
   sidebarVisible: true,
@@ -185,6 +188,18 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     } catch (err) {
       set({ errorBanner: formatIpcError(err) });
     }
+  },
+
+  openFileAt: async (relativePath: string, line: number, column: number) => {
+    await get().openFile(relativePath);
+    set({
+      jumpTarget: {
+        path: relativePath,
+        line,
+        column,
+        nonce: Date.now(),
+      },
+    });
   },
 
   setActiveTab: (path) => set({ activeTabPath: path }),
