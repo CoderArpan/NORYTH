@@ -251,7 +251,8 @@ export function AiAssistantPanel() {
       sys.push({
         role: "system",
         content: [
-          "You have access to sandboxed workspace tools. To call a tool, respond ONLY with a single JSON object:",
+          "You have access to sandboxed workspace tools. Never ask permission before calling read/search/git tools—call them directly.",
+          "To call a tool, respond ONLY with a single JSON object (no surrounding prose):",
           '- {"tool":"readFile","relativePath":"path/to/file"}',
           '- {"tool":"listFiles","maxDepth":4}',
           '- {"tool":"searchText","query":"text","caseSensitive":false}',

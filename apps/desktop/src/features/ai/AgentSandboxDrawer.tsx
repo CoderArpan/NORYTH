@@ -6,7 +6,8 @@ import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
 
 export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: number }) {
-  const { refreshTree, reloadOpenTab, closeTab, appendOutput } = useWorkbenchStore();
+  const { refreshTree, reloadOpenTab, closeTab, appendOutput, setAiMessages } =
+    useWorkbenchStore();
   const [pending, setPending] = useState<PendingAgentAction[]>([]);
   const [audit, setAudit] = useState<AgentAuditEntry[]>([]);
   const [showAudit, setShowAudit] = useState(false);
@@ -48,7 +49,12 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
         closeTab(approved.payload.relativePath);
         await refreshTree();
       } else {
-        appendOutput(`Agent command approved: ${approved.payload.command}`);
+        const exec = approved.executionOutput;
+        const summary = exec
+          ? `Command "${approved.payload.command}" exited (${exec.exitCode}):\n${exec.stdout || exec.stderr || "(no output)"}`
+          : `Agent command approved: ${approved.payload.command}`;
+        appendOutput(summary);
+        setAiMessages((prev) => [...prev, { role: "assistant", content: summary }]);
       }
       await reload();
     } catch (err) {

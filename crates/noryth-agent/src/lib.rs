@@ -229,11 +229,20 @@ pub enum PendingActionPayload {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CommandExecutionOutput {
+    pub exit_code: i32,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PendingAgentAction {
     pub id: String,
     pub status: PendingActionStatus,
     pub created_at_ms: u64,
     pub payload: PendingActionPayload,
+    pub execution_output: Option<CommandExecutionOutput>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -526,6 +535,7 @@ impl AgentSandbox {
             status: PendingActionStatus::Pending,
             created_at_ms: now_ms(),
             payload,
+            execution_output: None,
         };
         self.insert_pending(action.clone())?;
         Ok(action)
@@ -611,6 +621,11 @@ impl AgentSandbox {
                 self.record_audit("deleteEntry", AuditOutcome::Approved, relative_path);
             }
             PendingActionPayload::CommandExecution { command } => {
+                let workspace = ws.ok_or_else(|| {
+                    NorythError::NotFound("no workspace is currently open".to_string())
+                })?;
+                let out = execute_approved_shell(workspace.root(), command)?;
+                action.execution_output = Some(out);
                 self.record_audit("runCommand", AuditOutcome::Approved, command);
             }
         }
@@ -708,6 +723,34 @@ fn run_git(cwd: &Path, args: &[&str]) -> NorythResult<String> {
 
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     Ok(stdout.chars().take(16_000).collect())
+}
+
+fn execute_approved_shell(cwd: &Path, command: &str) -> NorythResult<CommandExecutionOutput> {
+    #[cfg(target_os = "windows")]
+    let output = Command::new("powershell.exe")
+        .args(["-NoProfile", "-Command", command])
+        .current_dir(cwd)
+        .output()
+        .map_err(|e| NorythError::Terminal(format!("command execution failed: {e}")))?;
+
+    #[cfg(not(target_os = "windows"))]
+    let output = Command::new("sh")
+        .args(["-c", command])
+        .current_dir(cwd)
+        .output()
+        .map_err(|e| NorythError::Terminal(format!("command execution failed: {e}")))?;
+
+    Ok(CommandExecutionOutput {
+        exit_code: output.status.code().unwrap_or(-1),
+        stdout: String::from_utf8_lossy(&output.stdout)
+            .chars()
+            .take(12_000)
+            .collect(),
+        stderr: String::from_utf8_lossy(&output.stderr)
+            .chars()
+            .take(12_000)
+            .collect(),
+    })
 }
 
 pub fn is_sensitive_path(relative_path: &str) -> bool {

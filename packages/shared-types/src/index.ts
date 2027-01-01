@@ -208,11 +208,18 @@ export type PendingActionPayload =
       command: string;
     };
 
+export interface CommandExecutionOutput {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
 export interface PendingAgentAction {
   id: string;
   status: PendingActionStatus;
   createdAtMs: number;
   payload: PendingActionPayload;
+  executionOutput?: CommandExecutionOutput | null;
 }
 
 export type AuditOutcome = "allowed" | "blocked" | "pendingApproval" | "approved" | "rejected";
