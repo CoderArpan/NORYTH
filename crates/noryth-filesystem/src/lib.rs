@@ -8,10 +8,29 @@ use std::path::{Component, Path, PathBuf};
 
 /// Maximum file size (10 MiB) allowed for editor read/write operations.
 pub const MAX_FILE_SIZE_BYTES: u64 = 10 * 1024 * 1024;
+/// Maximum file size (1 MiB) scanned per file during workspace text search.
+pub const MAX_SEARCH_FILE_BYTES: u64 = 1024 * 1024;
 /// Maximum directory entries returned in a single tree scan to protect UI responsiveness.
 pub const MAX_TREE_ENTRIES: usize = 5_000;
 
 const IGNORED_DIRS: &[&str] = &[".git", "node_modules", "target", ".next", "dist"];
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchMatch {
+    pub path: String,
+    pub line: usize,
+    pub column: usize,
+    pub line_text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResult {
+    pub matches: Vec<SearchMatch>,
+    pub files_searched: usize,
+    pub truncated: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -381,6 +400,148 @@ impl WorkspaceFs {
         }
         Ok(())
     }
+
+    /// Searches UTF-8 text files in the workspace for `query` with bounded per-file reads.
+    pub fn search_text(
+        &self,
+        query: &str,
+        case_sensitive: bool,
+        max_results: usize,
+    ) -> NorythResult<SearchResult> {
+        let trimmed = query.trim();
+        if trimmed.is_empty() {
+            return Err(NorythError::InvalidInput(
+                "search query cannot be empty".to_string(),
+            ));
+        }
+
+        let limit = max_results.clamp(1, 500);
+        let needle = if case_sensitive {
+            trimmed.to_string()
+        } else {
+            trimmed.to_lowercase()
+        };
+
+        let mut matches = Vec::new();
+        let mut files_searched = 0usize;
+        let mut truncated = false;
+
+        self.search_dir_recursive(
+            &self.root,
+            Path::new(""),
+            &needle,
+            case_sensitive,
+            limit,
+            &mut matches,
+            &mut files_searched,
+            &mut truncated,
+        )?;
+
+        Ok(SearchResult {
+            matches,
+            files_searched,
+            truncated,
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn search_dir_recursive(
+        &self,
+        abs_dir: &Path,
+        rel_dir: &Path,
+        needle: &str,
+        case_sensitive: bool,
+        limit: usize,
+        matches: &mut Vec<SearchMatch>,
+        files_searched: &mut usize,
+        truncated: &mut bool,
+    ) -> NorythResult<()> {
+        if *truncated {
+            return Ok(());
+        }
+
+        let entries = fs::read_dir(abs_dir)?;
+        for entry_res in entries {
+            if matches.len() >= limit {
+                *truncated = true;
+                break;
+            }
+            let entry = entry_res?;
+            let file_type = entry.file_type()?;
+            if file_type.is_symlink() {
+                continue;
+            }
+
+            let name = entry.file_name().to_string_lossy().to_string();
+            let rel_path = if rel_dir.as_os_str().is_empty() {
+                PathBuf::from(&name)
+            } else {
+                rel_dir.join(&name)
+            };
+
+            if file_type.is_dir() {
+                if IGNORED_DIRS.contains(&name.as_str()) {
+                    continue;
+                }
+                self.search_dir_recursive(
+                    &entry.path(),
+                    &rel_path,
+                    needle,
+                    case_sensitive,
+                    limit,
+                    matches,
+                    files_searched,
+                    truncated,
+                )?;
+            } else if file_type.is_file() {
+                let Ok(file) = File::open(entry.path()) else {
+                    continue;
+                };
+                let mut buf = Vec::new();
+                if file
+                    .take(MAX_SEARCH_FILE_BYTES + 1)
+                    .read_to_end(&mut buf)
+                    .is_err()
+                {
+                    continue;
+                }
+                if buf.len() as u64 > MAX_SEARCH_FILE_BYTES || buf.contains(&0) {
+                    continue;
+                }
+                let Ok(text) = String::from_utf8(buf) else {
+                    continue;
+                };
+
+                *files_searched += 1;
+                let rel_str = normalize_rel(&rel_path);
+
+                for (idx, line) in text.lines().enumerate() {
+                    let found_col = if case_sensitive {
+                        line.find(needle)
+                    } else {
+                        line.to_lowercase().find(needle)
+                    };
+
+                    if let Some(byte_col) = found_col {
+                        let preview = line.trim();
+                        let truncated_line: String = preview.chars().take(180).collect();
+                        matches.push(SearchMatch {
+                            path: rel_str.clone(),
+                            line: idx + 1,
+                            column: byte_col + 1,
+                            line_text: truncated_line,
+                        });
+                        if matches.len() >= limit {
+                            *truncated = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        Ok(())
+    }
 }
 
 fn validate_relative_path(relative: &str) -> NorythResult<PathBuf> {
@@ -551,6 +712,30 @@ mod tests {
             ws.read_file("huge.txt"),
             Err(NorythError::FileTooLarge { .. })
         ));
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn search_text_finds_matches_and_respects_case() {
+        let root = make_temp_workspace("search");
+        let ws = WorkspaceFs::open(&root).unwrap();
+
+        ws.create_dir("src").unwrap();
+        ws.create_file("src/lib.rs").unwrap();
+        ws.write_file("src/lib.rs", "fn NorythCore() {}\nlet noryth = 1;\n")
+            .unwrap();
+
+        let insensitive = ws.search_text("noryth", false, 50).unwrap();
+        assert_eq!(insensitive.matches.len(), 2);
+        assert_eq!(insensitive.matches[0].path, "src/lib.rs");
+        assert_eq!(insensitive.matches[0].line, 1);
+
+        let sensitive = ws.search_text("NorythCore", true, 50).unwrap();
+        assert_eq!(sensitive.matches.len(), 1);
+        assert_eq!(sensitive.matches[0].line, 1);
+
+        assert!(ws.search_text("   ", false, 50).is_err());
 
         let _ = fs::remove_dir_all(&root);
     }

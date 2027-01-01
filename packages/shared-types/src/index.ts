@@ -121,3 +121,16 @@ export interface DiagnosticItem {
   file?: string;
   line?: number;
 }
+
+export interface SearchMatch {
+  path: string;
+  line: number;
+  column: number;
+  lineText: string;
+}
+
+export interface SearchResult {
+  matches: SearchMatch[];
+  filesSearched: number;
+  truncated: boolean;
+}

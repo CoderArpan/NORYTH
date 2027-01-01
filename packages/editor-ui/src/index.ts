@@ -1,2 +1,2 @@
 export { CodeMirrorEditor } from "./codemirror";
-export type { EditorCursor, NorythEditorProps } from "./abstraction";
+export type { EditorCursor, EditorJumpTarget, NorythEditorProps } from "./abstraction";
