@@ -11,11 +11,16 @@ import type {
 } from "@noryth/shared-types";
 import { formatIpcError, isTauriRuntime, norythApi } from "../services/ipc";
 
-const AI_HISTORY_STORAGE_KEY = "noryth.ai.chatHistory";
+const AI_HISTORY_STORAGE_PREFIX = "noryth.ai.chatHistory.";
 
-function loadPersistedAiMessages(): AiMessage[] {
+function workspaceHistoryKey(rootPath?: string | null): string {
+  const scope = rootPath ? encodeURIComponent(rootPath) : "__global__";
+  return `${AI_HISTORY_STORAGE_PREFIX}${scope}`;
+}
+
+function loadPersistedAiMessages(rootPath?: string | null): AiMessage[] {
   try {
-    const raw = window.localStorage.getItem(AI_HISTORY_STORAGE_KEY);
+    const raw = window.localStorage.getItem(workspaceHistoryKey(rootPath));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as AiMessage[]).slice(-100) : [];
@@ -24,9 +29,12 @@ function loadPersistedAiMessages(): AiMessage[] {
   }
 }
 
-function persistAiMessages(messages: AiMessage[]) {
+function persistAiMessages(messages: AiMessage[], rootPath?: string | null) {
   try {
-    window.localStorage.setItem(AI_HISTORY_STORAGE_KEY, JSON.stringify(messages.slice(-100)));
+    window.localStorage.setItem(
+      workspaceHistoryKey(rootPath),
+      JSON.stringify(messages.slice(-100)),
+    );
   } catch {
     // Ignore storage quota errors
   }
@@ -121,17 +129,18 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   outputLogs: ["NORYTH initialized. Ready."],
   errorBanner: null,
 
-  aiMessages: typeof window !== "undefined" ? loadPersistedAiMessages() : [],
+  aiMessages: typeof window !== "undefined" ? loadPersistedAiMessages(null) : [],
   setAiMessages: (updater) =>
     set((state) => {
       const next = typeof updater === "function" ? updater(state.aiMessages) : updater;
-      persistAiMessages(next);
+      persistAiMessages(next, state.workspace?.rootPath);
       return { aiMessages: next };
     }),
-  clearAiMessages: () => {
-    persistAiMessages([]);
-    set({ aiMessages: [] });
-  },
+  clearAiMessages: () =>
+    set((state) => {
+      persistAiMessages([], state.workspace?.rootPath);
+      return { aiMessages: [] };
+    }),
 
   clearError: () => set({ errorBanner: null }),
 
@@ -181,6 +190,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
         tree,
         tabs: [],
         activeTabPath: null,
+        aiMessages: typeof window !== "undefined" ? loadPersistedAiMessages(workspace.rootPath) : [],
         loadingTree: false,
       });
       get().appendOutput(`Opened workspace: ${workspace.rootPath}`);
