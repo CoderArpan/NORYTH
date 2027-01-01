@@ -1,8 +1,10 @@
-# NORYTH
+# NORYTH (`0.1.0-alpha`)
 
 **Code is yours.**
 
 NORYTH is an independent, open-source, cross-platform desktop code editor built with **Tauri 2**, **Rust**, **React**, **TypeScript**, and **CodeMirror 6**.
+
+> **Status: `0.1.0-alpha`** — Early engineering foundation. Focus is on architectural clarity, filesystem/PTY hardening, and reproducible benchmarks before broad feature expansion.
 
 ## Philosophy
 
@@ -10,6 +12,19 @@ NORYTH is an independent, open-source, cross-platform desktop code editor built 
 - **Open-source without vendor lock-in** — MIT licensed, modular monorepo, and an engine-agnostic editor abstraction.
 - **Privacy-first & secure by default** — zero telemetry, no hardcoded secrets, strict path traversal protection, and least-privilege Tauri capabilities.
 - **Keyboard-first** — Quick Open (`Ctrl+P`), Command Palette (`Ctrl+Shift+P`), and capture-phase shortcut handling.
+
+## Planned Benchmark Suite
+
+We do not claim NORYTH is faster than any existing editor until reproducible benchmarks are published. The following benchmark suite is planned to measure and track regressions:
+
+| Benchmark | Measurement |
+|---|---|
+| Cold startup | Time to usable UI |
+| Workspace scan | 10K files tree indexing |
+| File opening | 1 MB source file |
+| Memory | Idle and active usage |
+| Terminal | Multiple concurrent PTY sessions |
+| Search | Large workspace text search |
 
 ## Implemented Features
 

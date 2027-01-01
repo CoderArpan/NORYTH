@@ -1731,7 +1731,7 @@ dependencies = [
 
 [[package]]
 name = "noryth-core"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "serde",
  "thiserror 2.0.30",
@@ -1739,7 +1739,7 @@ dependencies = [
 
 [[package]]
 name = "noryth-desktop"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "noryth-core",
  "noryth-filesystem",
@@ -1756,7 +1756,7 @@ dependencies = [
 
 [[package]]
 name = "noryth-filesystem"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "noryth-core",
  "noryth-language",
@@ -1765,14 +1765,14 @@ dependencies = [
 
 [[package]]
 name = "noryth-language"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "noryth-settings"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "noryth-core",
  "serde",
@@ -1781,7 +1781,7 @@ dependencies = [
 
 [[package]]
 name = "noryth-terminal"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "noryth-core",
  "portable-pty",

@@ -126,14 +126,18 @@ fn resolve_shell_program(shell_id: Option<&str>) -> NorythResult<ShellProfile> {
 /// Manages active PTY terminal sessions backed by `portable-pty`.
 #[derive(Default)]
 pub struct TerminalManager {
-    sessions: Mutex<HashMap<String, PtySession>>,
+    sessions: Arc<Mutex<HashMap<String, PtySession>>>,
 }
 
 impl TerminalManager {
     pub fn new() -> Self {
         Self {
-            sessions: Mutex::new(HashMap::new()),
+            sessions: Arc::new(Mutex::new(HashMap::new())),
         }
+    }
+
+    pub fn active_session_count(&self) -> usize {
+        self.sessions.lock().map(|g| g.len()).unwrap_or(0)
     }
 
     /// Spawns a new PTY shell inside `cwd` and streams stdout/stderr via `on_output`.
@@ -184,6 +188,21 @@ impl TerminalManager {
         let id = Uuid::new_v4().to_string();
         let session_id = id.clone();
 
+        let session = PtySession {
+            master: pair.master,
+            writer,
+            child,
+        };
+
+        {
+            let mut guard = self
+                .sessions
+                .lock()
+                .map_err(|_| NorythError::Terminal("session lock poisoned".to_string()))?;
+            guard.insert(id.clone(), session);
+        }
+
+        let sessions_ref = Arc::clone(&self.sessions);
         thread::spawn(move || {
             let mut buf = [0u8; 4096];
             loop {
@@ -196,20 +215,17 @@ impl TerminalManager {
                     Err(_) => break,
                 }
             }
+
+            // Reap child process and clean up session entry on EOF/exit.
+            let removed = sessions_ref
+                .lock()
+                .ok()
+                .and_then(|mut guard| guard.remove(&session_id));
+            if let Some(mut session) = removed {
+                let _ = session.child.wait();
+            }
             on_exit(session_id);
         });
-
-        let session = PtySession {
-            master: pair.master,
-            writer,
-            child,
-        };
-
-        let mut guard = self
-            .sessions
-            .lock()
-            .map_err(|_| NorythError::Terminal("session lock poisoned".to_string()))?;
-        guard.insert(id.clone(), session);
 
         Ok(TerminalSessionInfo {
             id,
@@ -264,6 +280,7 @@ impl TerminalManager {
             .map_err(|_| NorythError::Terminal("session lock poisoned".to_string()))?;
         if let Some(mut session) = guard.remove(session_id) {
             let _ = session.child.kill();
+            let _ = session.child.wait();
         }
         Ok(())
     }
@@ -272,6 +289,7 @@ impl TerminalManager {
         if let Ok(mut guard) = self.sessions.lock() {
             for (_, mut session) in guard.drain() {
                 let _ = session.child.kill();
+                let _ = session.child.wait();
             }
         }
     }
@@ -324,6 +342,7 @@ mod tests {
         }
 
         manager.close(&info.id).unwrap();
+        assert_eq!(manager.active_session_count(), 0);
         assert!(
             collected.contains("NORYTH_PTY_OK"),
             "expected PTY output to contain marker, got: {collected}"

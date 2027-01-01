@@ -22,6 +22,12 @@ Use [Conventional Commits](https://www.conventionalcommits.org/):
 - `test: add workspace rename unit tests`
 - `chore: update CI matrix`
 
+## Finding a First Issue & Onboarding
+
+1. Read [docs/ARCHITECTURE.md](ARCHITECTURE.md) and [docs/DEVELOPMENT.md](DEVELOPMENT.md) to understand the Rust ↔ TypeScript IPC boundary and local setup.
+2. Look for issues labeled **`good first issue`** or **`help wanted`** in the issue tracker—these are scoped for new contributors with clear acceptance criteria.
+3. Every PR (including AI-assisted PRs) must have a clear human owner/reviewer responsible for correctness, security, and tests.
+
 ## Pull Request Process
 
 1. Fork the repository and create a topic branch from `main`.

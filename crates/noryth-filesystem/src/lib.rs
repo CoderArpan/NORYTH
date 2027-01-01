@@ -2,7 +2,8 @@ use noryth_core::{NorythError, NorythResult};
 use noryth_language::{detect_language, LanguageId};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
-use std::fs;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 
 /// Maximum file size (10 MiB) allowed for editor read/write operations.
@@ -208,22 +209,64 @@ impl WorkspaceFs {
         Ok(nodes)
     }
 
+    /// Walks each component from `self.root` verifying no component is a symlink
+    /// escaping the workspace, reducing symlink-swap TOCTOU exposure.
+    fn verify_no_escaping_symlinks(&self, rel: &Path) -> NorythResult<PathBuf> {
+        let mut current = self.root.clone();
+        for comp in rel.components() {
+            if let Component::Normal(part) = comp {
+                current.push(part);
+                if let Ok(meta) = fs::symlink_metadata(&current) {
+                    if meta.file_type().is_symlink() {
+                        let target = current.canonicalize()?;
+                        if !target.starts_with(&self.root) {
+                            return Err(NorythError::PathTraversal(rel.display().to_string()));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(current)
+    }
+
     pub fn read_file(&self, relative: &str) -> NorythResult<FileDocument> {
+        let rel = validate_relative_path(relative)?;
         let abs = self.resolve_existing(relative)?;
-        let metadata = fs::metadata(&abs)?;
+        self.verify_no_escaping_symlinks(&rel)?;
+
+        let mut opts = OpenOptions::new();
+        opts.read(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // FILE_FLAG_OPEN_REPARSE_POINT prevents silently following a swapped reparse point.
+            opts.custom_flags(0x0020_0000);
+        }
+
+        let file = opts.open(&abs)?;
+        let metadata = file.metadata()?;
         if metadata.is_dir() {
             return Err(NorythError::InvalidPath(format!(
                 "{relative} is a directory"
             )));
         }
-        if metadata.len() > MAX_FILE_SIZE_BYTES {
+        if metadata.file_type().is_symlink() {
+            return Err(NorythError::PathTraversal(relative.to_string()));
+        }
+
+        // Bounded read: never allocate more than MAX_FILE_SIZE_BYTES + 1 even if file grows concurrently.
+        let mut bytes = Vec::with_capacity((metadata.len().min(MAX_FILE_SIZE_BYTES)) as usize);
+        let mut limited = file.take(MAX_FILE_SIZE_BYTES + 1);
+        limited.read_to_end(&mut bytes)?;
+
+        if bytes.len() as u64 > MAX_FILE_SIZE_BYTES {
             return Err(NorythError::FileTooLarge {
-                size: metadata.len(),
+                size: bytes.len() as u64,
                 limit: MAX_FILE_SIZE_BYTES,
             });
         }
 
-        let bytes = fs::read(&abs)?;
+        let size_bytes = bytes.len() as u64;
         let content =
             String::from_utf8(bytes).map_err(|_| NorythError::InvalidUtf8(relative.to_string()))?;
 
@@ -238,7 +281,7 @@ impl WorkspaceFs {
             name,
             content,
             language: detect_language(&abs),
-            size_bytes: metadata.len(),
+            size_bytes,
         })
     }
 
@@ -251,13 +294,28 @@ impl WorkspaceFs {
             });
         }
 
-        let abs = if self.root.join(validate_relative_path(relative)?).exists() {
+        let rel = validate_relative_path(relative)?;
+        let abs = if self.root.join(&rel).exists() {
             self.resolve_existing(relative)?
         } else {
             self.resolve_new(relative)?
         };
+        self.verify_no_escaping_symlinks(&rel)?;
 
-        fs::write(&abs, content.as_bytes())?;
+        let mut opts = OpenOptions::new();
+        opts.write(true).create(true).truncate(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            opts.custom_flags(0x0020_0000);
+        }
+
+        let mut file: File = opts.open(&abs)?;
+        if file.metadata()?.file_type().is_symlink() {
+            return Err(NorythError::PathTraversal(relative.to_string()));
+        }
+        file.write_all(content.as_bytes())?;
+        file.sync_data()?;
         Ok(byte_len)
     }
 
@@ -472,6 +530,27 @@ mod tests {
 
         ws.delete("src/lib.rs").unwrap();
         assert!(ws.read_file("src/lib.rs").is_err());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn bounded_read_rejects_oversized_file() {
+        let root = make_temp_workspace("oversized");
+        let ws = WorkspaceFs::open(&root).unwrap();
+
+        let big_path = root.join("huge.txt");
+        let mut f = File::create(&big_path).unwrap();
+        let chunk = vec![b'a'; 1024 * 1024];
+        for _ in 0..11 {
+            f.write_all(&chunk).unwrap();
+        }
+        drop(f);
+
+        assert!(matches!(
+            ws.read_file("huge.txt"),
+            Err(NorythError::FileTooLarge { .. })
+        ));
 
         let _ = fs::remove_dir_all(&root);
     }
