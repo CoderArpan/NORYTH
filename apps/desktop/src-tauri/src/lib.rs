@@ -58,6 +58,7 @@ pub fn run() {
             commands::delete_ai_api_key,
             commands::list_ollama_models,
             commands::ai_chat,
+            commands::ai_chat_stream,
             commands::agent_execute_tool,
             commands::agent_list_pending,
             commands::agent_approve_action,

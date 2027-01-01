@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { KeyRound, Loader2, RefreshCw, Send, Settings2, Sparkles, Trash2 } from "lucide-react";
-import type { AiConfig, AiMessage, AiProviderKind } from "@noryth/shared-types";
+import { listen } from "@tauri-apps/api/event";
+import { KeyRound, Loader2, RefreshCw, Send, Settings2, Sparkles, Trash2, Zap } from "lucide-react";
+import type { AiConfig, AiMessage, AiProviderKind, AiStreamChunkEvent } from "@noryth/shared-types";
 import { Button } from "@noryth/design-system";
 import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
@@ -53,6 +54,7 @@ export function AiAssistantPanel() {
   const [showConfig, setShowConfig] = useState(false);
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [includeActiveFile, setIncludeActiveFile] = useState(false);
+  const [fastMode, setFastMode] = useState(true);
 
   const [messages, setMessages] = useState<AiMessage[]>([]);
   const [prompt, setPrompt] = useState("");
@@ -143,7 +145,8 @@ export function AiAssistantPanel() {
 
     const userMsg: AiMessage = { role: "user", content: trimmed };
     const nextHistory = [...messages, userMsg];
-    setMessages(nextHistory);
+    const streamId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setMessages([...nextHistory, { role: "assistant", content: "" }]);
     setPrompt("");
     setSending(true);
     setError(null);
@@ -165,12 +168,40 @@ export function AiAssistantPanel() {
 
     payload.push(...nextHistory);
 
+    let unlisten: (() => void) | null = null;
     try {
-      const resp = await norythApi.aiChat(payload);
-      setMessages((prev) => [...prev, { role: "assistant", content: resp.content }]);
+      unlisten = await listen<AiStreamChunkEvent>("ai-stream-chunk", (event) => {
+        if (event.payload.streamId !== streamId) return;
+        setMessages((prev) => {
+          const updated = [...prev];
+          const last = updated[updated.length - 1];
+          if (last && last.role === "assistant") {
+            updated[updated.length - 1] = {
+              ...last,
+              content: last.content + event.payload.delta,
+            };
+          }
+          return updated;
+        });
+      });
+
+      const resp = await norythApi.aiChatStream(streamId, payload, fastMode);
+      setMessages((prev) => {
+        const updated = [...prev];
+        const last = updated[updated.length - 1];
+        if (last && last.role === "assistant" && !last.content) {
+          updated[updated.length - 1] = { role: "assistant", content: resp.content };
+        }
+        return updated;
+      });
     } catch (err) {
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        return last && last.role === "assistant" && !last.content ? prev.slice(0, -1) : prev;
+      });
       setError(formatIpcError(err));
     } finally {
+      unlisten?.();
       setSending(false);
     }
   };
@@ -348,17 +379,36 @@ export function AiAssistantPanel() {
       </div>
 
       <div className="space-y-2 border-t border-[var(--noryth-border-subtle)] p-2.5">
-        {activeTab && (
-          <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--noryth-text-muted)]">
-            <input
-              type="checkbox"
-              checked={includeActiveFile}
-              onChange={(e) => setIncludeActiveFile(e.target.checked)}
-              className="h-3 w-3 accent-[var(--noryth-accent)]"
-            />
-            <span className="truncate">Include active file: {activeTab.name}</span>
-          </label>
-        )}
+        <div className="flex items-center justify-between gap-2">
+          {activeTab ? (
+            <label className="flex min-w-0 cursor-pointer items-center gap-1.5 text-[11px] text-[var(--noryth-text-muted)]">
+              <input
+                type="checkbox"
+                checked={includeActiveFile}
+                onChange={(e) => setIncludeActiveFile(e.target.checked)}
+                className="h-3 w-3 accent-[var(--noryth-accent)]"
+              />
+              <span className="truncate">Include: {activeTab.name}</span>
+            </label>
+          ) : (
+            <span />
+          )}
+          {config.provider === "ollama" && (
+            <button
+              type="button"
+              title="Fast Mode disables long internal thinking on models like qwen3.5"
+              onClick={() => setFastMode((v) => !v)}
+              className={`flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors ${
+                fastMode
+                  ? "bg-[var(--noryth-accent-muted)] text-[var(--noryth-text-primary)]"
+                  : "text-[var(--noryth-text-muted)] hover:text-[var(--noryth-text-primary)]"
+              }`}
+            >
+              <Zap className="h-2.5 w-2.5" />
+              {fastMode ? "Fast" : "Think"}
+            </button>
+          )}
+        </div>
         <div className="flex items-end gap-1.5">
           <textarea
             rows={2}

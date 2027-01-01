@@ -50,6 +50,10 @@ interface NorythCommandContract {
   delete_ai_api_key: { args: { provider: AiProviderKind }; result: boolean };
   list_ollama_models: { args: { baseUrl: string }; result: string[] };
   ai_chat: { args: { messages: AiMessage[] }; result: AiChatResponse };
+  ai_chat_stream: {
+    args: { streamId: string; messages: AiMessage[]; fastMode: boolean };
+    result: AiChatResponse;
+  };
   agent_execute_tool: { args: { request: AgentToolRequest }; result: AgentToolExecutionResult };
   agent_list_pending: { args: undefined; result: PendingAgentAction[] };
   agent_approve_action: { args: { actionId: string }; result: PendingAgentAction };
@@ -139,6 +143,8 @@ export const norythApi = {
   deleteAiApiKey: (provider: AiProviderKind) => invokeCommand("delete_ai_api_key", { provider }),
   listOllamaModels: (baseUrl: string) => invokeCommand("list_ollama_models", { baseUrl }),
   aiChat: (messages: AiMessage[]) => invokeCommand("ai_chat", { messages }),
+  aiChatStream: (streamId: string, messages: AiMessage[], fastMode: boolean) =>
+    invokeCommand("ai_chat_stream", { streamId, messages, fastMode }),
   agentExecuteTool: (request: AgentToolRequest) => invokeCommand("agent_execute_tool", { request }),
   agentListPending: () => invokeCommand("agent_list_pending"),
   agentApproveAction: (actionId: string) => invokeCommand("agent_approve_action", { actionId }),

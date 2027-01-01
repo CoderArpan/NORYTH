@@ -261,6 +261,43 @@ pub async fn list_ollama_models(
         .map_err(IpcError::from)
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AiStreamChunkPayload {
+    stream_id: String,
+    delta: String,
+}
+
+#[tauri::command]
+pub async fn ai_chat_stream(
+    stream_id: String,
+    messages: Vec<AiMessage>,
+    fast_mode: bool,
+    app: AppHandle,
+    ai: State<'_, AiState>,
+) -> Result<AiChatResponse, IpcError> {
+    let config = ai.store.load()?;
+    let api_key = AiKeyStore::get_key(config.provider)?;
+    ai.gateway
+        .chat_stream(
+            &config,
+            api_key.as_deref(),
+            &messages,
+            fast_mode,
+            Arc::new(move |delta| {
+                let _ = app.emit(
+                    "ai-stream-chunk",
+                    AiStreamChunkPayload {
+                        stream_id: stream_id.clone(),
+                        delta,
+                    },
+                );
+            }),
+        )
+        .await
+        .map_err(IpcError::from)
+}
+
 #[tauri::command]
 pub async fn ai_chat(
     messages: Vec<AiMessage>,

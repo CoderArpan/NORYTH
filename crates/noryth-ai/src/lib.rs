@@ -4,6 +4,7 @@ use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 const KEYRING_SERVICE: &str = "dev.noryth.editor";
@@ -277,6 +278,127 @@ impl AiGateway {
             .map_err(|e| NorythError::Ai(format!("invalid Ollama response: {e}")))?;
 
         Ok(parsed.models.into_iter().map(|m| m.name).collect())
+    }
+
+    /// Sends a chat completion request, streaming tokens to `on_chunk` when supported.
+    pub async fn chat_stream(
+        &self,
+        config: &AiConfig,
+        api_key: Option<&str>,
+        messages: &[AiMessage],
+        fast_mode: bool,
+        on_chunk: Arc<dyn Fn(String) + Send + Sync>,
+    ) -> NorythResult<AiChatResponse> {
+        if messages.is_empty() {
+            return Err(NorythError::InvalidInput(
+                "chat messages cannot be empty".to_string(),
+            ));
+        }
+        validate_endpoint_url(&config.base_url)?;
+
+        if config.provider == AiProviderKind::Ollama {
+            return self
+                .chat_ollama_stream(config, messages, fast_mode, on_chunk)
+                .await;
+        }
+
+        let resp = self.chat(config, api_key, messages).await?;
+        on_chunk(resp.content.clone());
+        Ok(resp)
+    }
+
+    async fn chat_ollama_stream(
+        &self,
+        config: &AiConfig,
+        messages: &[AiMessage],
+        fast_mode: bool,
+        on_chunk: Arc<dyn Fn(String) + Send + Sync>,
+    ) -> NorythResult<AiChatResponse> {
+        #[derive(Deserialize)]
+        struct OllamaMsg {
+            content: Option<String>,
+        }
+        #[derive(Deserialize)]
+        struct OllamaChunk {
+            message: Option<OllamaMsg>,
+            done: Option<bool>,
+        }
+
+        let mut body = serde_json::json!({
+            "model": config.model,
+            "messages": messages,
+            "stream": true,
+            "options": { "temperature": config.temperature }
+        });
+        if fast_mode {
+            body["think"] = serde_json::json!(false);
+        }
+
+        let url = format!("{}/api/chat", config.base_url);
+        let mut resp = match self.client.post(&url).json(&body).send().await {
+            Ok(r) => r,
+            Err(e) if e.is_connect() && config.base_url.contains("://localhost") => {
+                let fallback = format!(
+                    "{}/api/chat",
+                    config.base_url.replacen("://localhost", "://127.0.0.1", 1)
+                );
+                self.client
+                    .post(fallback)
+                    .json(&body)
+                    .send()
+                    .await
+                    .map_err(|err| {
+                        NorythError::Ai(format!("Ollama chat failed: {}", format_err(&err)))
+                    })?
+            }
+            Err(e) => {
+                return Err(NorythError::Ai(format!(
+                    "Ollama chat failed: {}",
+                    format_err(&e)
+                )));
+            }
+        };
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let err_text = resp.text().await.unwrap_or_default();
+            return Err(NorythError::Ai(format!("Ollama HTTP {status}: {err_text}")));
+        }
+
+        let mut full = String::new();
+        let mut line_buf = String::new();
+
+        while let Some(chunk) = resp
+            .chunk()
+            .await
+            .map_err(|e| NorythError::Ai(format!("Ollama stream error: {}", format_err(&e))))?
+        {
+            line_buf.push_str(&String::from_utf8_lossy(&chunk));
+            while let Some(nl) = line_buf.find('\n') {
+                let line = line_buf[..nl].trim().to_string();
+                line_buf.drain(..=nl);
+                if line.is_empty() {
+                    continue;
+                }
+                if let Ok(parsed) = serde_json::from_str::<OllamaChunk>(&line) {
+                    if let Some(delta) = parsed.message.and_then(|m| m.content) {
+                        if !delta.is_empty() {
+                            full.push_str(&delta);
+                            on_chunk(delta);
+                        }
+                    }
+                    if parsed.done == Some(true) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        Ok(AiChatResponse {
+            content: full,
+            model: config.model.clone(),
+            provider: config.provider,
+        })
     }
 
     /// Sends a chat completion request to the configured provider.

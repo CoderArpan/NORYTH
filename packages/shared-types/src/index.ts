@@ -163,6 +163,11 @@ export interface AiChatResponse {
   provider: AiProviderKind;
 }
 
+export interface AiStreamChunkEvent {
+  streamId: string;
+  delta: string;
+}
+
 export type AgentToolRequest =
   | { tool: "readFile"; relativePath: string }
   | { tool: "listFiles"; maxDepth?: number }
