@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/noryth-ai",
     "crates/noryth-core",
     "crates/noryth-filesystem",
     "crates/noryth-language",
@@ -21,6 +22,8 @@ thiserror = "2.0"
 tokio = { version = "1.43", features = ["full"] }
 uuid = { version = "1.11", features = ["v4", "serde"] }
 portable-pty = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+keyring = { version = "3.6", features = ["windows-native", "apple-native", "sync-secret-service"] }
 tauri = { version = "2.2", features = [] }
 tauri-build = { version = "2.0", features = [] }
 tauri-plugin-dialog = "2.2"

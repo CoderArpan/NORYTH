@@ -1,4 +1,4 @@
-import { Files, Search, Settings, Terminal } from "lucide-react";
+import { Files, Search, Settings, Sparkles, Terminal } from "lucide-react";
 import type { SidebarView } from "@noryth/shared-types";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
 
@@ -11,6 +11,7 @@ interface RailItem {
 const RAIL_ITEMS: RailItem[] = [
   { id: "explorer", label: "Explorer (Ctrl+B)", icon: Files },
   { id: "search", label: "File Filter", icon: Search },
+  { id: "ai", label: "NORYTH AI (Ctrl+Shift+A)", icon: Sparkles },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 

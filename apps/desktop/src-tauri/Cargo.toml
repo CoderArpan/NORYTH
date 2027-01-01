@@ -12,6 +12,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build.workspace = true
 
 [dependencies]
+noryth-ai = { path = "../../../crates/noryth-ai" }
 noryth-core = { path = "../../../crates/noryth-core" }
 noryth-filesystem = { path = "../../../crates/noryth-filesystem" }
 noryth-language = { path = "../../../crates/noryth-language" }

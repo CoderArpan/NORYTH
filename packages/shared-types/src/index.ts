@@ -104,7 +104,7 @@ export interface EditorTab {
 
 export type BottomPanelTab = "terminal" | "problems" | "output";
 
-export type SidebarView = "explorer" | "search" | "settings";
+export type SidebarView = "explorer" | "search" | "ai" | "settings";
 
 export interface CommandItem {
   id: string;
@@ -120,4 +120,31 @@ export interface DiagnosticItem {
   message: string;
   file?: string;
   line?: number;
+}
+
+export type AiProviderKind = "ollama" | "openAiCompatible" | "anthropic" | "gemini";
+
+export interface AiConfig {
+  provider: AiProviderKind;
+  baseUrl: string;
+  model: string;
+  temperature: number;
+}
+
+export interface AiStatus {
+  config: AiConfig;
+  hasApiKey: boolean;
+}
+
+export type AiRole = "system" | "user" | "assistant";
+
+export interface AiMessage {
+  role: AiRole;
+  content: string;
+}
+
+export interface AiChatResponse {
+  content: string;
+  model: string;
+  provider: AiProviderKind;
 }

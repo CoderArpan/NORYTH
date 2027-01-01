@@ -1,0 +1,13 @@
+[package]
+name = "noryth-ai"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+keyring.workspace = true
+noryth-core = { path = "../noryth-core" }
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

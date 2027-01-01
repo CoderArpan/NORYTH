@@ -1,6 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
+  AiChatResponse,
+  AiConfig,
+  AiMessage,
+  AiProviderKind,
+  AiStatus,
   EditorSettings,
   FileDocument,
   FileNode,
@@ -30,6 +35,12 @@ interface NorythCommandContract {
   write_terminal: { args: { sessionId: string; data: string }; result: void };
   resize_terminal: { args: { sessionId: string; cols: number; rows: number }; result: void };
   close_terminal: { args: { sessionId: string }; result: void };
+  get_ai_status: { args: undefined; result: AiStatus };
+  save_ai_config: { args: { config: AiConfig }; result: AiStatus };
+  set_ai_api_key: { args: { provider: AiProviderKind; apiKey: string }; result: boolean };
+  delete_ai_api_key: { args: { provider: AiProviderKind }; result: boolean };
+  list_ollama_models: { args: { baseUrl: string }; result: string[] };
+  ai_chat: { args: { messages: AiMessage[] }; result: AiChatResponse };
 }
 
 type CommandName = keyof NorythCommandContract;
@@ -105,4 +116,11 @@ export const norythApi = {
   resizeTerminal: (sessionId: string, cols: number, rows: number) =>
     invokeCommand("resize_terminal", { sessionId, cols, rows }),
   closeTerminal: (sessionId: string) => invokeCommand("close_terminal", { sessionId }),
+  getAiStatus: () => invokeCommand("get_ai_status"),
+  saveAiConfig: (config: AiConfig) => invokeCommand("save_ai_config", { config }),
+  setAiApiKey: (provider: AiProviderKind, apiKey: string) =>
+    invokeCommand("set_ai_api_key", { provider, apiKey }),
+  deleteAiApiKey: (provider: AiProviderKind) => invokeCommand("delete_ai_api_key", { provider }),
+  listOllamaModels: (baseUrl: string) => invokeCommand("list_ollama_models", { baseUrl }),
+  aiChat: (messages: AiMessage[]) => invokeCommand("ai_chat", { messages }),
 };

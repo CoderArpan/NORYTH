@@ -1,6 +1,10 @@
 use crate::filesystem::WorkspaceState;
 use crate::security::{validate_terminal_size, IpcError};
 use crate::terminal::TerminalState;
+use noryth_ai::{
+    AiChatResponse, AiConfig, AiConfigStore, AiGateway, AiKeyStore, AiMessage, AiProviderKind,
+    AiStatus,
+};
 use noryth_core::EditorSettings;
 use noryth_filesystem::{FileDocument, FileNode, WorkspaceInfo};
 use noryth_settings::SettingsStore;
@@ -12,6 +16,11 @@ use tauri::{AppHandle, Emitter, State};
 
 pub struct SettingsState {
     pub store: SettingsStore,
+}
+
+pub struct AiState {
+    pub store: AiConfigStore,
+    pub gateway: AiGateway,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -188,4 +197,60 @@ pub fn close_terminal(
     terminal: State<'_, TerminalState>,
 ) -> Result<(), IpcError> {
     terminal.manager.close(&session_id).map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn get_ai_status(ai: State<'_, AiState>) -> Result<AiStatus, IpcError> {
+    let config = ai.store.load()?;
+    let has_api_key = AiKeyStore::has_key(config.provider);
+    Ok(AiStatus {
+        config,
+        has_api_key,
+    })
+}
+
+#[tauri::command]
+pub fn save_ai_config(config: AiConfig, ai: State<'_, AiState>) -> Result<AiStatus, IpcError> {
+    let saved = ai.store.save(config)?;
+    let has_api_key = AiKeyStore::has_key(saved.provider);
+    Ok(AiStatus {
+        config: saved,
+        has_api_key,
+    })
+}
+
+#[tauri::command]
+pub fn set_ai_api_key(provider: AiProviderKind, api_key: String) -> Result<bool, IpcError> {
+    AiKeyStore::set_key(provider, &api_key)?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub fn delete_ai_api_key(provider: AiProviderKind) -> Result<bool, IpcError> {
+    AiKeyStore::delete_key(provider)?;
+    Ok(false)
+}
+
+#[tauri::command]
+pub async fn list_ollama_models(
+    base_url: String,
+    ai: State<'_, AiState>,
+) -> Result<Vec<String>, IpcError> {
+    ai.gateway
+        .list_ollama_models(&base_url)
+        .await
+        .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub async fn ai_chat(
+    messages: Vec<AiMessage>,
+    ai: State<'_, AiState>,
+) -> Result<AiChatResponse, IpcError> {
+    let config = ai.store.load()?;
+    let api_key = AiKeyStore::get_key(config.provider)?;
+    ai.gateway
+        .chat(&config, api_key.as_deref(), &messages)
+        .await
+        .map_err(IpcError::from)
 }
