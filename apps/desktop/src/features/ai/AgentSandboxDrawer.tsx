@@ -26,7 +26,13 @@ function buildPreviewDiff(original: string, proposed: string): { sign: "-" | "+"
   return diff;
 }
 
-export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: number }) {
+export function AgentSandboxDrawer({
+  refreshTrigger = 0,
+  onActionResolved,
+}: {
+  refreshTrigger?: number;
+  onActionResolved?: (summary: string) => void;
+}) {
   const { refreshTree, reloadOpenTab, closeTab, appendOutput, setAiMessages } =
     useWorkbenchStore();
   const [pending, setPending] = useState<PendingAgentAction[]>([]);
@@ -56,31 +62,39 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
     setError(null);
     try {
       const approved = await norythApi.agentApproveAction(action.id);
+      let resolvedSummary = "";
       if (approved.payload.kind === "editProposal") {
+        resolvedSummary = `Approved & applied edit to ${approved.payload.relativePath}.`;
         appendOutput(`Agent edit approved & applied: ${approved.payload.relativePath}`);
         await refreshTree();
         await reloadOpenTab(approved.payload.relativePath);
       } else if (approved.payload.kind === "createProposal") {
+        resolvedSummary = `Approved & created file ${approved.payload.relativePath}.`;
         appendOutput(`Agent file created: ${approved.payload.relativePath}`);
         await refreshTree();
       } else if (approved.payload.kind === "renameProposal") {
+        resolvedSummary = `Approved rename: ${approved.payload.fromRelative} -> ${approved.payload.toRelative}.`;
         appendOutput(
           `Agent rename approved: ${approved.payload.fromRelative} -> ${approved.payload.toRelative}`,
         );
         await refreshTree();
       } else if (approved.payload.kind === "deleteProposal") {
+        resolvedSummary = `Approved delete: ${approved.payload.relativePath}.`;
         appendOutput(`Agent delete approved: ${approved.payload.relativePath}`);
         closeTab(approved.payload.relativePath);
         await refreshTree();
       } else {
         const exec = approved.executionOutput;
-        const summary = exec
+        resolvedSummary = exec
           ? `Command "${approved.payload.command}" exited (${exec.exitCode})${exec.timedOut ? " [TIMED OUT]" : ""}:\n${exec.stdout || exec.stderr || "(no output)"}`
           : `Agent command approved: ${approved.payload.command}`;
-        appendOutput(summary);
-        setAiMessages((prev) => [...prev, { role: "assistant", content: summary }]);
+        appendOutput(resolvedSummary);
+        setAiMessages((prev) => [...prev, { role: "assistant", content: resolvedSummary }]);
       }
       await reload();
+      if (resolvedSummary) {
+        onActionResolved?.(resolvedSummary);
+      }
     } catch (err) {
       setError(formatIpcError(err));
     }
@@ -91,6 +105,9 @@ export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: nu
     try {
       await norythApi.agentRejectAction(actionId);
       await reload();
+      onActionResolved?.(
+        `User rejected pending action (${actionId}). Acknowledge the rejection and ask how to proceed or propose an alternative.`,
+      );
     } catch (err) {
       setError(formatIpcError(err));
     }

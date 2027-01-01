@@ -267,10 +267,18 @@ export function AiAssistantPanel() {
     }
 
     if (mode !== "chat" && workspace) {
+      const isWindows =
+        typeof navigator !== "undefined" &&
+        /windows/i.test(`${navigator.platform} ${navigator.userAgent}`);
+      const shellHint = isWindows
+        ? "Shell environment: Windows PowerShell 5.1. Do NOT use '&&' or '||' (PowerShell 5.1 rejects them). Use ';' between commands (e.g., 'cd dir; ./cmd') or 'if ($?) { ... }'."
+        : "Shell environment: POSIX sh (macOS/Linux).";
+
       sys.push({
         role: "system",
         content: [
           "You have access to sandboxed workspace tools. Never ask permission before calling read/search/git tools—call them directly.",
+          shellHint,
           "To call a tool, respond ONLY with a single JSON object (no surrounding prose):",
           '- {"tool":"readFile","relativePath":"path/to/file"}',
           '- {"tool":"listFiles","maxDepth":4}',
@@ -333,6 +341,91 @@ export function AiAssistantPanel() {
     }
   };
 
+  const runAgentLoop = async (workingHistory: AiMessage[]) => {
+    const maxSteps = mode === "chat" || !workspace ? 1 : 5;
+    for (let step = 0; step < maxSteps; step++) {
+      const payload = [...buildSystemMessages(), ...workingHistory];
+      const reply = await streamSingleTurn(payload);
+      workingHistory.push({ role: "assistant", content: reply });
+
+      if (mode === "chat" || !workspace) break;
+
+      const toolReq = tryParseToolCall(reply);
+      if (!toolReq) break;
+
+      const res = await norythApi.agentExecuteTool(toolReq);
+      setSandboxTick((t) => t + 1);
+
+      if (res.status === "completed") {
+        const toolResultMsg: AiMessage = {
+          role: "user",
+          content: `Tool "${toolReq.tool}" result:\n${JSON.stringify(res.output).slice(0, 8000)}`,
+        };
+        workingHistory.push(toolResultMsg);
+        continue;
+      }
+
+      if (
+        mode === "turbo" &&
+        res.status === "requiresApproval" &&
+        (res.action.payload.kind === "editProposal" ||
+          res.action.payload.kind === "createProposal")
+      ) {
+        const approved = await norythApi.agentApproveAction(res.action.id);
+        setSandboxTick((t) => t + 1);
+        if (approved.payload.kind === "editProposal") {
+          appendOutput(`Turbo applied edit: ${approved.payload.relativePath}`);
+          await refreshTree();
+          await reloadOpenTab(approved.payload.relativePath);
+          workingHistory.push({
+            role: "user",
+            content: `Tool "proposeEdit" auto-approved in Turbo mode and applied to ${approved.payload.relativePath}.`,
+          });
+          continue;
+        }
+        if (approved.payload.kind === "createProposal") {
+          appendOutput(`Turbo created file: ${approved.payload.relativePath}`);
+          await refreshTree();
+          workingHistory.push({
+            role: "user",
+            content: `Tool "createFile" auto-approved in Turbo mode and created ${approved.payload.relativePath}.`,
+          });
+          continue;
+        }
+      }
+
+      if (
+        mode === "turbo" &&
+        turboAutoCommands &&
+        res.status === "requiresApproval" &&
+        res.action.payload.kind === "commandExecution" &&
+        !isDestructiveCommand(res.action.payload.command)
+      ) {
+        const approved = await norythApi.agentApproveAction(res.action.id);
+        setSandboxTick((t) => t + 1);
+        const exec = approved.executionOutput;
+        const cmdText =
+          approved.payload.kind === "commandExecution" ? approved.payload.command : "";
+        const outSummary = exec
+          ? `Command "${cmdText}" exited (${exec.exitCode}):\n${exec.stdout || exec.stderr || "(no output)"}`
+          : `Command "${cmdText}" executed.`;
+        appendOutput(outSummary);
+        workingHistory.push({ role: "user", content: outSummary });
+        continue;
+      }
+
+      // In Agent mode (or for runCommand/delete in Turbo mode), stop and wait for user approval in Approval Gate.
+      setAiMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: `Action staged for your approval in the Approval Gate above (${res.action.payload.kind}).`,
+        },
+      ]);
+      break;
+    }
+  };
+
   const handleSend = async () => {
     const trimmed = prompt.trim();
     if (!trimmed || sending) return;
@@ -345,88 +438,27 @@ export function AiAssistantPanel() {
     setError(null);
 
     try {
-      const maxSteps = mode === "chat" || !workspace ? 1 : 5;
-      for (let step = 0; step < maxSteps; step++) {
-        const payload = [...buildSystemMessages(), ...workingHistory];
-        const reply = await streamSingleTurn(payload);
-        workingHistory.push({ role: "assistant", content: reply });
+      await runAgentLoop(workingHistory);
+    } catch (err) {
+      setError(formatIpcError(err));
+    } finally {
+      setSending(false);
+    }
+  };
 
-        if (mode === "chat" || !workspace) break;
-
-        const toolReq = tryParseToolCall(reply);
-        if (!toolReq) break;
-
-        const res = await norythApi.agentExecuteTool(toolReq);
-        setSandboxTick((t) => t + 1);
-
-        if (res.status === "completed") {
-          const toolResultMsg: AiMessage = {
-            role: "user",
-            content: `Tool "${toolReq.tool}" result:\n${JSON.stringify(res.output).slice(0, 8000)}`,
-          };
-          workingHistory.push(toolResultMsg);
-          continue;
-        }
-
-        if (
-          mode === "turbo" &&
-          res.status === "requiresApproval" &&
-          (res.action.payload.kind === "editProposal" ||
-            res.action.payload.kind === "createProposal")
-        ) {
-          const approved = await norythApi.agentApproveAction(res.action.id);
-          setSandboxTick((t) => t + 1);
-          if (approved.payload.kind === "editProposal") {
-            appendOutput(`Turbo applied edit: ${approved.payload.relativePath}`);
-            await refreshTree();
-            await reloadOpenTab(approved.payload.relativePath);
-            workingHistory.push({
-              role: "user",
-              content: `Tool "proposeEdit" auto-approved in Turbo mode and applied to ${approved.payload.relativePath}.`,
-            });
-            continue;
-          }
-          if (approved.payload.kind === "createProposal") {
-            appendOutput(`Turbo created file: ${approved.payload.relativePath}`);
-            await refreshTree();
-            workingHistory.push({
-              role: "user",
-              content: `Tool "createFile" auto-approved in Turbo mode and created ${approved.payload.relativePath}.`,
-            });
-            continue;
-          }
-        }
-
-        if (
-          mode === "turbo" &&
-          turboAutoCommands &&
-          res.status === "requiresApproval" &&
-          res.action.payload.kind === "commandExecution" &&
-          !isDestructiveCommand(res.action.payload.command)
-        ) {
-          const approved = await norythApi.agentApproveAction(res.action.id);
-          setSandboxTick((t) => t + 1);
-          const exec = approved.executionOutput;
-          const cmdText =
-            approved.payload.kind === "commandExecution" ? approved.payload.command : "";
-          const outSummary = exec
-            ? `Command "${cmdText}" exited (${exec.exitCode}):\n${exec.stdout || exec.stderr || "(no output)"}`
-            : `Command "${cmdText}" executed.`;
-          appendOutput(outSummary);
-          workingHistory.push({ role: "user", content: outSummary });
-          continue;
-        }
-
-        // In Agent mode (or for runCommand/delete in Turbo mode), stop and wait for user approval in Approval Gate.
-        setAiMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content: `Action staged for your approval in the Approval Gate above (${res.action.payload.kind}).`,
-          },
-        ]);
-        break;
-      }
+  const handleActionResolved = async (summary: string) => {
+    if (!summary || sending || !workspace || mode === "chat") return;
+    setSending(true);
+    setError(null);
+    try {
+      const workingHistory: AiMessage[] = [
+        ...aiMessages,
+        {
+          role: "user",
+          content: `Approval Gate result:\n${summary.slice(0, 8000)}\n\nContinue based on this result and respond to the user.`,
+        },
+      ];
+      await runAgentLoop(workingHistory);
     } catch (err) {
       setError(formatIpcError(err));
     } finally {
@@ -571,7 +603,10 @@ export function AiAssistantPanel() {
         </div>
       )}
 
-      <AgentSandboxDrawer refreshTrigger={sandboxTick} />
+      <AgentSandboxDrawer
+        refreshTrigger={sandboxTick}
+        onActionResolved={(summary) => void handleActionResolved(summary)}
+      />
 
       <div className="flex-1 space-y-2.5 overflow-y-auto p-3 select-text">
         {aiMessages.length === 0 ? (
