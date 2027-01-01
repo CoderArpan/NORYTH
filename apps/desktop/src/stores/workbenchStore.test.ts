@@ -68,4 +68,21 @@ describe("workbenchStore", () => {
     expect(useWorkbenchStore.getState().activeTabPath).toBe("b.ts");
     expect(useWorkbenchStore.getState().tabs).toHaveLength(1);
   });
+
+  it("isolates AI chat history per workspace", () => {
+    useWorkbenchStore.setState({ workspace: { name: "repoA", rootPath: "/repoA" } });
+    useWorkbenchStore.getState().setAiMessages([{ role: "user", content: "hi repoA" }]);
+    expect(useWorkbenchStore.getState().aiMessages).toHaveLength(1);
+
+    useWorkbenchStore.setState({
+      workspace: { name: "repoB", rootPath: "/repoB" },
+      aiMessages: [],
+    });
+    useWorkbenchStore.getState().setAiMessages([{ role: "user", content: "hi repoB" }]);
+    expect(useWorkbenchStore.getState().aiMessages[0].content).toBe("hi repoB");
+
+    const savedA = window.localStorage.getItem("noryth.ai.chatHistory.%2FrepoA");
+    expect(savedA).toContain("hi repoA");
+    expect(savedA).not.toContain("hi repoB");
+  });
 });

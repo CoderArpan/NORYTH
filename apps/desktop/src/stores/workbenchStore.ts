@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type {
+  AiMessage,
   BottomPanelTab,
   EditorSettings,
   EditorTab,
@@ -9,6 +10,58 @@ import type {
   WorkspaceInfo,
 } from "@noryth/shared-types";
 import { formatIpcError, isTauriRuntime, norythApi } from "../services/ipc";
+
+const AI_HISTORY_STORAGE_PREFIX = "noryth.ai.chatHistory.";
+const RECENT_WORKSPACES_KEY = "noryth.recentWorkspaces";
+
+function loadRecentWorkspaces(): WorkspaceInfo[] {
+  try {
+    const raw = window.localStorage.getItem(RECENT_WORKSPACES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as WorkspaceInfo[]).slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentWorkspace(ws: WorkspaceInfo): WorkspaceInfo[] {
+  const existing = loadRecentWorkspaces().filter((w) => w.rootPath !== ws.rootPath);
+  const next = [ws, ...existing].slice(0, 5);
+  try {
+    window.localStorage.setItem(RECENT_WORKSPACES_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
+function workspaceHistoryKey(rootPath?: string | null): string {
+  const scope = rootPath ? encodeURIComponent(rootPath) : "__global__";
+  return `${AI_HISTORY_STORAGE_PREFIX}${scope}`;
+}
+
+function loadPersistedAiMessages(rootPath?: string | null): AiMessage[] {
+  try {
+    const raw = window.localStorage.getItem(workspaceHistoryKey(rootPath));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AiMessage[]).slice(-100) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistAiMessages(messages: AiMessage[], rootPath?: string | null) {
+  try {
+    window.localStorage.setItem(
+      workspaceHistoryKey(rootPath),
+      JSON.stringify(messages.slice(-100)),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 const DEFAULT_SETTINGS: EditorSettings = {
   theme: "dark",
@@ -21,6 +74,7 @@ const DEFAULT_SETTINGS: EditorSettings = {
 
 interface WorkbenchState {
   workspace: WorkspaceInfo | null;
+  recentWorkspaces: WorkspaceInfo[];
   tree: FileNode[];
   loadingTree: boolean;
 
@@ -39,6 +93,10 @@ interface WorkbenchState {
   outputLogs: string[];
   errorBanner: string | null;
 
+  aiMessages: AiMessage[];
+  setAiMessages: (updater: AiMessage[] | ((prev: AiMessage[]) => AiMessage[])) => void;
+  clearAiMessages: () => void;
+
   clearError: () => void;
   appendOutput: (line: string) => void;
   setSidebarVisible: (visible: boolean) => void;
@@ -56,6 +114,7 @@ interface WorkbenchState {
 
   openFile: (relativePath: string) => Promise<void>;
   openFileAt: (relativePath: string, line: number, column: number) => Promise<void>;
+  reloadOpenTab: (relativePath: string) => Promise<void>;
   setActiveTab: (path: string) => void;
   updateTabContent: (path: string, content: string) => void;
   updateTabCursor: (path: string, line: number, column: number) => void;
@@ -76,6 +135,7 @@ interface WorkbenchState {
 
 export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   workspace: null,
+  recentWorkspaces: typeof window !== "undefined" ? loadRecentWorkspaces() : [],
   tree: [],
   loadingTree: false,
 
@@ -93,6 +153,19 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
 
   outputLogs: ["NORYTH initialized. Ready."],
   errorBanner: null,
+
+  aiMessages: typeof window !== "undefined" ? loadPersistedAiMessages(null) : [],
+  setAiMessages: (updater) =>
+    set((state) => {
+      const next = typeof updater === "function" ? updater(state.aiMessages) : updater;
+      persistAiMessages(next, state.workspace?.rootPath);
+      return { aiMessages: next };
+    }),
+  clearAiMessages: () =>
+    set((state) => {
+      persistAiMessages([], state.workspace?.rootPath);
+      return { aiMessages: [] };
+    }),
 
   clearError: () => set({ errorBanner: null }),
 
@@ -137,11 +210,15 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     try {
       const workspace = await norythApi.openWorkspace(path);
       const tree = await norythApi.listWorkspaceTree();
+      const recentWorkspaces =
+        typeof window !== "undefined" ? saveRecentWorkspace(workspace) : [];
       set({
         workspace,
+        recentWorkspaces,
         tree,
         tabs: [],
         activeTabPath: null,
+        aiMessages: typeof window !== "undefined" ? loadPersistedAiMessages(workspace.rootPath) : [],
         loadingTree: false,
       });
       get().appendOutput(`Opened workspace: ${workspace.rootPath}`);
@@ -200,6 +277,23 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
         nonce: Date.now(),
       },
     });
+  },
+
+  reloadOpenTab: async (relativePath: string) => {
+    const exists = get().tabs.some((t) => t.path === relativePath);
+    if (!exists) return;
+    try {
+      const doc = await norythApi.readFile(relativePath);
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.path === relativePath
+            ? { ...t, content: doc.content, savedContent: doc.content, isDirty: false }
+            : t,
+        ),
+      }));
+    } catch {
+      // Ignore if file was deleted
+    }
   },
 
   setActiveTab: (path) => set({ activeTabPath: path }),

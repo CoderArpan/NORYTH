@@ -8,3 +8,6 @@ license.workspace = true
 noryth-core = { path = "../noryth-core" }
 noryth-language = { path = "../noryth-language" }
 serde.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

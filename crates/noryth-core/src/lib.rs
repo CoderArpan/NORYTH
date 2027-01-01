@@ -31,6 +31,9 @@ pub enum NorythError {
     #[error("terminal error: {0}")]
     Terminal(String),
 
+    #[error("AI error: {0}")]
+    Ai(String),
+
     #[error("settings error: {0}")]
     Settings(String),
 
@@ -53,6 +56,7 @@ pub enum IpcErrorCode {
     InvalidUtf8,
     InvalidInput,
     TerminalError,
+    AiError,
     SettingsError,
     IoError,
 }
@@ -77,6 +81,7 @@ impl From<NorythError> for IpcError {
             NorythError::InvalidUtf8(_) => IpcErrorCode::InvalidUtf8,
             NorythError::InvalidInput(_) => IpcErrorCode::InvalidInput,
             NorythError::Terminal(_) => IpcErrorCode::TerminalError,
+            NorythError::Ai(_) => IpcErrorCode::AiError,
             NorythError::Settings(_) => IpcErrorCode::SettingsError,
             NorythError::Io(_) => IpcErrorCode::IoError,
         };

@@ -1,6 +1,13 @@
 use crate::filesystem::WorkspaceState;
 use crate::security::{validate_terminal_size, IpcError};
 use crate::terminal::TerminalState;
+use noryth_agent::{
+    AgentAuditEntry, AgentSandbox, AgentToolExecutionResult, AgentToolRequest, PendingAgentAction,
+};
+use noryth_ai::{
+    AiChatResponse, AiConfig, AiConfigStore, AiGateway, AiKeyStore, AiMessage, AiProviderKind,
+    AiStatus,
+};
 use noryth_core::EditorSettings;
 use noryth_filesystem::{FileDocument, FileNode, SearchResult, WorkspaceInfo};
 use noryth_settings::SettingsStore;
@@ -12,6 +19,16 @@ use tauri::{AppHandle, Emitter, State};
 
 pub struct SettingsState {
     pub store: SettingsStore,
+}
+
+pub struct AiState {
+    pub store: AiConfigStore,
+    pub gateway: AiGateway,
+}
+
+#[derive(Default)]
+pub struct AgentState {
+    pub sandbox: AgentSandbox,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -199,4 +216,136 @@ pub fn close_terminal(
     terminal: State<'_, TerminalState>,
 ) -> Result<(), IpcError> {
     terminal.manager.close(&session_id).map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn get_ai_status(ai: State<'_, AiState>) -> Result<AiStatus, IpcError> {
+    let config = ai.store.load()?;
+    let has_api_key = AiKeyStore::has_key(config.provider);
+    Ok(AiStatus {
+        config,
+        has_api_key,
+    })
+}
+
+#[tauri::command]
+pub fn save_ai_config(config: AiConfig, ai: State<'_, AiState>) -> Result<AiStatus, IpcError> {
+    let saved = ai.store.save(config)?;
+    let has_api_key = AiKeyStore::has_key(saved.provider);
+    Ok(AiStatus {
+        config: saved,
+        has_api_key,
+    })
+}
+
+#[tauri::command]
+pub fn set_ai_api_key(provider: AiProviderKind, api_key: String) -> Result<bool, IpcError> {
+    AiKeyStore::set_key(provider, &api_key)?;
+    Ok(true)
+}
+
+#[tauri::command]
+pub fn delete_ai_api_key(provider: AiProviderKind) -> Result<bool, IpcError> {
+    AiKeyStore::delete_key(provider)?;
+    Ok(false)
+}
+
+#[tauri::command]
+pub async fn list_ollama_models(
+    base_url: String,
+    ai: State<'_, AiState>,
+) -> Result<Vec<String>, IpcError> {
+    ai.gateway
+        .list_ollama_models(&base_url)
+        .await
+        .map_err(IpcError::from)
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AiStreamChunkPayload {
+    stream_id: String,
+    delta: String,
+}
+
+#[tauri::command]
+pub async fn ai_chat_stream(
+    stream_id: String,
+    messages: Vec<AiMessage>,
+    fast_mode: bool,
+    app: AppHandle,
+    ai: State<'_, AiState>,
+) -> Result<AiChatResponse, IpcError> {
+    let config = ai.store.load()?;
+    let api_key = AiKeyStore::get_key(config.provider)?;
+    ai.gateway
+        .chat_stream(
+            &config,
+            api_key.as_deref(),
+            &messages,
+            fast_mode,
+            Arc::new(move |delta| {
+                let _ = app.emit(
+                    "ai-stream-chunk",
+                    AiStreamChunkPayload {
+                        stream_id: stream_id.clone(),
+                        delta,
+                    },
+                );
+            }),
+        )
+        .await
+        .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub async fn ai_chat(
+    messages: Vec<AiMessage>,
+    ai: State<'_, AiState>,
+) -> Result<AiChatResponse, IpcError> {
+    let config = ai.store.load()?;
+    let api_key = AiKeyStore::get_key(config.provider)?;
+    ai.gateway
+        .chat(&config, api_key.as_deref(), &messages)
+        .await
+        .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn agent_execute_tool(
+    request: AgentToolRequest,
+    workspace: State<'_, WorkspaceState>,
+    agent: State<'_, AgentState>,
+) -> Result<AgentToolExecutionResult, IpcError> {
+    workspace.with_workspace(|ws| agent.sandbox.execute_tool(ws, request))
+}
+
+#[tauri::command]
+pub fn agent_list_pending(agent: State<'_, AgentState>) -> Vec<PendingAgentAction> {
+    agent.sandbox.list_pending()
+}
+
+#[tauri::command]
+pub fn agent_approve_action(
+    action_id: String,
+    workspace: State<'_, WorkspaceState>,
+    agent: State<'_, AgentState>,
+) -> Result<PendingAgentAction, IpcError> {
+    workspace.with_workspace(|ws| agent.sandbox.approve_action(Some(ws), &action_id))
+}
+
+#[tauri::command]
+pub fn agent_reject_action(
+    action_id: String,
+    agent: State<'_, AgentState>,
+) -> Result<PendingAgentAction, IpcError> {
+    agent
+        .sandbox
+        .reject_action(&action_id)
+        .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn agent_get_audit_log(agent: State<'_, AgentState>) -> Vec<AgentAuditEntry> {
+    agent.sandbox.audit_log()
 }

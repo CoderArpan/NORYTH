@@ -74,6 +74,7 @@ export type IpcErrorCode =
   | "INVALID_UTF8"
   | "INVALID_INPUT"
   | "TERMINAL_ERROR"
+  | "AI_ERROR"
   | "SETTINGS_ERROR"
   | "IO_ERROR";
 
@@ -104,7 +105,7 @@ export interface EditorTab {
 
 export type BottomPanelTab = "terminal" | "problems" | "output";
 
-export type SidebarView = "explorer" | "search" | "settings";
+export type SidebarView = "explorer" | "search" | "ai" | "settings";
 
 export interface CommandItem {
   id: string;
@@ -134,3 +135,112 @@ export interface SearchResult {
   filesSearched: number;
   truncated: boolean;
 }
+
+export type AiProviderKind = "ollama" | "openAiCompatible" | "anthropic" | "gemini";
+
+export interface AiConfig {
+  provider: AiProviderKind;
+  baseUrl: string;
+  model: string;
+  temperature: number;
+}
+
+export interface AiStatus {
+  config: AiConfig;
+  hasApiKey: boolean;
+}
+
+export type AiRole = "system" | "user" | "assistant";
+
+export interface AiMessage {
+  role: AiRole;
+  content: string;
+}
+
+export interface AiChatResponse {
+  content: string;
+  model: string;
+  provider: AiProviderKind;
+}
+
+export interface AiStreamChunkEvent {
+  streamId: string;
+  delta: string;
+}
+
+export type AgentToolRequest =
+  | { tool: "readFile"; relativePath: string }
+  | { tool: "listFiles"; maxDepth?: number }
+  | { tool: "searchText"; query: string; caseSensitive: boolean }
+  | { tool: "getFileInfo"; relativePath: string }
+  | { tool: "proposeEdit"; relativePath: string; newContent: string; summary: string }
+  | { tool: "createFile"; relativePath: string; content: string }
+  | { tool: "renameEntry"; fromRelative: string; toRelative: string }
+  | { tool: "deleteEntry"; relativePath: string }
+  | { tool: "gitStatus" }
+  | { tool: "gitDiff"; relativePath?: string; staged?: boolean }
+  | { tool: "gitLog"; limit?: number }
+  | { tool: "gitBranches" }
+  | { tool: "runCommand"; command: string }
+  | { tool: "listTools"; category?: string };
+
+export type PendingActionStatus = "pending" | "approved" | "rejected";
+
+export type PendingActionPayload =
+  | {
+      kind: "editProposal";
+      relativePath: string;
+      originalContent: string;
+      originalHash: string;
+      proposedContent: string;
+      summary: string;
+    }
+  | {
+      kind: "createProposal";
+      relativePath: string;
+      content: string;
+    }
+  | {
+      kind: "renameProposal";
+      fromRelative: string;
+      toRelative: string;
+    }
+  | {
+      kind: "deleteProposal";
+      relativePath: string;
+    }
+  | {
+      kind: "commandExecution";
+      command: string;
+    };
+
+export interface CommandExecutionOutput {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+}
+
+export interface PendingAgentAction {
+  id: string;
+  status: PendingActionStatus;
+  createdAtMs: number;
+  workspaceRoot: string;
+  workspaceName: string;
+  payload: PendingActionPayload;
+  executionOutput?: CommandExecutionOutput | null;
+}
+
+export type AuditOutcome = "allowed" | "blocked" | "pendingApproval" | "approved" | "rejected";
+
+export interface AgentAuditEntry {
+  id: string;
+  timestampMs: number;
+  tool: string;
+  outcome: AuditOutcome;
+  detail: string;
+}
+
+export type AgentToolExecutionResult =
+  | { status: "completed"; output: unknown }
+  | { status: "requiresApproval"; action: PendingAgentAction };

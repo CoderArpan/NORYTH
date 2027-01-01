@@ -1,0 +1,14 @@
+[package]
+name = "noryth-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+noryth-core = { path = "../noryth-core" }
+noryth-filesystem = { path = "../noryth-filesystem" }
+noryth-language = { path = "../noryth-language" }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+uuid.workspace = true

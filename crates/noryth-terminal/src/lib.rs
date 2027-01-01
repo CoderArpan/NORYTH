@@ -8,6 +8,11 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use uuid::Uuid;
 
+/// Maximum concurrent PTY sessions allowed per application instance.
+pub const MAX_TERMINAL_SESSIONS: usize = 12;
+/// Maximum bytes accepted in a single terminal `write` call (64 KiB).
+pub const MAX_TERMINAL_WRITE_BYTES: usize = 64 * 1024;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ShellProfile {
@@ -157,6 +162,12 @@ impl TerminalManager {
             )));
         }
 
+        if self.active_session_count() >= MAX_TERMINAL_SESSIONS {
+            return Err(NorythError::PermissionDenied(format!(
+                "maximum concurrent terminal sessions ({MAX_TERMINAL_SESSIONS}) reached"
+            )));
+        }
+
         let profile = resolve_shell_program(shell_id)?;
         let pty_system = native_pty_system();
         let pair = pty_system
@@ -235,6 +246,11 @@ impl TerminalManager {
     }
 
     pub fn write(&self, session_id: &str, data: &str) -> NorythResult<()> {
+        if data.len() > MAX_TERMINAL_WRITE_BYTES {
+            return Err(NorythError::InvalidInput(format!(
+                "terminal input exceeds {MAX_TERMINAL_WRITE_BYTES} bytes"
+            )));
+        }
         let mut guard = self
             .sessions
             .lock()
@@ -306,6 +322,13 @@ mod tests {
         let shells = list_available_shells();
         assert!(!shells.is_empty());
         assert!(resolve_shell_program(Some("not_a_real_shell")).is_err());
+
+        let manager = TerminalManager::new();
+        let oversized = "x".repeat(MAX_TERMINAL_WRITE_BYTES + 1);
+        assert!(matches!(
+            manager.write("missing", &oversized),
+            Err(NorythError::InvalidInput(_))
+        ));
     }
 
     #[test]
