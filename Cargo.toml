@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/noryth-agent",
     "crates/noryth-ai",
     "crates/noryth-core",
     "crates/noryth-filesystem",

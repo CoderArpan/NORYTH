@@ -161,3 +161,46 @@ export interface AiChatResponse {
   model: string;
   provider: AiProviderKind;
 }
+
+export type AgentToolRequest =
+  | { tool: "readFile"; relativePath: string }
+  | { tool: "listFiles"; maxDepth?: number }
+  | { tool: "searchText"; query: string; caseSensitive: boolean }
+  | { tool: "proposeEdit"; relativePath: string; newContent: string; summary: string }
+  | { tool: "runCommand"; command: string };
+
+export type PendingActionStatus = "pending" | "approved" | "rejected";
+
+export type PendingActionPayload =
+  | {
+      kind: "editProposal";
+      relativePath: string;
+      originalContent: string;
+      proposedContent: string;
+      summary: string;
+    }
+  | {
+      kind: "commandExecution";
+      command: string;
+    };
+
+export interface PendingAgentAction {
+  id: string;
+  status: PendingActionStatus;
+  createdAtMs: number;
+  payload: PendingActionPayload;
+}
+
+export type AuditOutcome = "allowed" | "blocked" | "pendingApproval" | "approved" | "rejected";
+
+export interface AgentAuditEntry {
+  id: string;
+  timestampMs: number;
+  tool: string;
+  outcome: AuditOutcome;
+  detail: string;
+}
+
+export type AgentToolExecutionResult =
+  | { status: "completed"; output: unknown }
+  | { status: "requiresApproval"; action: PendingAgentAction };

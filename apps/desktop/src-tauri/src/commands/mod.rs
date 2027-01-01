@@ -1,6 +1,9 @@
 use crate::filesystem::WorkspaceState;
 use crate::security::{validate_terminal_size, IpcError};
 use crate::terminal::TerminalState;
+use noryth_agent::{
+    AgentAuditEntry, AgentSandbox, AgentToolExecutionResult, AgentToolRequest, PendingAgentAction,
+};
 use noryth_ai::{
     AiChatResponse, AiConfig, AiConfigStore, AiGateway, AiKeyStore, AiMessage, AiProviderKind,
     AiStatus,
@@ -21,6 +24,11 @@ pub struct SettingsState {
 pub struct AiState {
     pub store: AiConfigStore,
     pub gateway: AiGateway,
+}
+
+#[derive(Default)]
+pub struct AgentState {
+    pub sandbox: AgentSandbox,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -264,4 +272,43 @@ pub async fn ai_chat(
         .chat(&config, api_key.as_deref(), &messages)
         .await
         .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn agent_execute_tool(
+    request: AgentToolRequest,
+    workspace: State<'_, WorkspaceState>,
+    agent: State<'_, AgentState>,
+) -> Result<AgentToolExecutionResult, IpcError> {
+    workspace.with_workspace(|ws| agent.sandbox.execute_tool(ws, request))
+}
+
+#[tauri::command]
+pub fn agent_list_pending(agent: State<'_, AgentState>) -> Vec<PendingAgentAction> {
+    agent.sandbox.list_pending()
+}
+
+#[tauri::command]
+pub fn agent_approve_action(
+    action_id: String,
+    workspace: State<'_, WorkspaceState>,
+    agent: State<'_, AgentState>,
+) -> Result<PendingAgentAction, IpcError> {
+    workspace.with_workspace(|ws| agent.sandbox.approve_action(Some(ws), &action_id))
+}
+
+#[tauri::command]
+pub fn agent_reject_action(
+    action_id: String,
+    agent: State<'_, AgentState>,
+) -> Result<PendingAgentAction, IpcError> {
+    agent
+        .sandbox
+        .reject_action(&action_id)
+        .map_err(IpcError::from)
+}
+
+#[tauri::command]
+pub fn agent_get_audit_log(agent: State<'_, AgentState>) -> Vec<AgentAuditEntry> {
+    agent.sandbox.audit_log()
 }

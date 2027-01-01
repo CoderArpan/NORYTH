@@ -4,6 +4,7 @@ import type { AiConfig, AiMessage, AiProviderKind } from "@noryth/shared-types";
 import { Button } from "@noryth/design-system";
 import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
+import { AgentSandboxDrawer } from "./AgentSandboxDrawer";
 
 const PROVIDERS: {
   id: AiProviderKind;
@@ -310,6 +311,8 @@ export function AiAssistantPanel() {
           {error}
         </div>
       )}
+
+      <AgentSandboxDrawer />
 
       <div className="flex-1 space-y-2.5 overflow-y-auto p-3 select-text">
         {messages.length === 0 ? (

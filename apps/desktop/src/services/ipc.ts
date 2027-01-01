@@ -1,6 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
+  AgentAuditEntry,
+  AgentToolExecutionResult,
+  AgentToolRequest,
   AiChatResponse,
   AiConfig,
   AiMessage,
@@ -10,6 +13,7 @@ import type {
   FileDocument,
   FileNode,
   IpcError,
+  PendingAgentAction,
   SearchResult,
   ShellProfile,
   TerminalSessionInfo,
@@ -46,6 +50,11 @@ interface NorythCommandContract {
   delete_ai_api_key: { args: { provider: AiProviderKind }; result: boolean };
   list_ollama_models: { args: { baseUrl: string }; result: string[] };
   ai_chat: { args: { messages: AiMessage[] }; result: AiChatResponse };
+  agent_execute_tool: { args: { request: AgentToolRequest }; result: AgentToolExecutionResult };
+  agent_list_pending: { args: undefined; result: PendingAgentAction[] };
+  agent_approve_action: { args: { actionId: string }; result: PendingAgentAction };
+  agent_reject_action: { args: { actionId: string }; result: PendingAgentAction };
+  agent_get_audit_log: { args: undefined; result: AgentAuditEntry[] };
 }
 
 type CommandName = keyof NorythCommandContract;
@@ -130,4 +139,9 @@ export const norythApi = {
   deleteAiApiKey: (provider: AiProviderKind) => invokeCommand("delete_ai_api_key", { provider }),
   listOllamaModels: (baseUrl: string) => invokeCommand("list_ollama_models", { baseUrl }),
   aiChat: (messages: AiMessage[]) => invokeCommand("ai_chat", { messages }),
+  agentExecuteTool: (request: AgentToolRequest) => invokeCommand("agent_execute_tool", { request }),
+  agentListPending: () => invokeCommand("agent_list_pending"),
+  agentApproveAction: (actionId: string) => invokeCommand("agent_approve_action", { actionId }),
+  agentRejectAction: (actionId: string) => invokeCommand("agent_reject_action", { actionId }),
+  agentGetAuditLog: () => invokeCommand("agent_get_audit_log"),
 };

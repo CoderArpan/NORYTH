@@ -3,7 +3,7 @@ mod filesystem;
 mod security;
 mod terminal;
 
-use commands::{AiState, SettingsState};
+use commands::{AgentState, AiState, SettingsState};
 use filesystem::WorkspaceState;
 use noryth_ai::{AiConfigStore, AiGateway};
 use noryth_settings::SettingsStore;
@@ -31,6 +31,7 @@ pub fn run() {
                 store: AiConfigStore::new(ai_config_path),
                 gateway: AiGateway::new(),
             });
+            app.manage(AgentState::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -57,6 +58,11 @@ pub fn run() {
             commands::delete_ai_api_key,
             commands::list_ollama_models,
             commands::ai_chat,
+            commands::agent_execute_tool,
+            commands::agent_list_pending,
+            commands::agent_approve_action,
+            commands::agent_reject_action,
+            commands::agent_get_audit_log,
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {

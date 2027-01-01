@@ -1,0 +1,142 @@
+import { useCallback, useEffect, useState } from "react";
+import { Check, FileDiff, ShieldCheck, Terminal, X } from "lucide-react";
+import type { AgentAuditEntry, PendingAgentAction } from "@noryth/shared-types";
+import { Button } from "@noryth/design-system";
+import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
+import { useWorkbenchStore } from "../../stores/workbenchStore";
+
+export function AgentSandboxDrawer() {
+  const { refreshTree, appendOutput } = useWorkbenchStore();
+  const [pending, setPending] = useState<PendingAgentAction[]>([]);
+  const [audit, setAudit] = useState<AgentAuditEntry[]>([]);
+  const [showAudit, setShowAudit] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    if (!isTauriRuntime()) return;
+    try {
+      const [p, a] = await Promise.all([
+        norythApi.agentListPending(),
+        norythApi.agentGetAuditLog(),
+      ]);
+      setPending(p);
+      setAudit(a.slice(-15).reverse());
+    } catch (err) {
+      setError(formatIpcError(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const handleApprove = async (action: PendingAgentAction) => {
+    setError(null);
+    try {
+      const approved = await norythApi.agentApproveAction(action.id);
+      if (approved.payload.kind === "editProposal") {
+        appendOutput(`Agent edit approved & applied: ${approved.payload.relativePath}`);
+        await refreshTree();
+      } else {
+        appendOutput(`Agent command approved: ${approved.payload.command}`);
+      }
+      await reload();
+    } catch (err) {
+      setError(formatIpcError(err));
+    }
+  };
+
+  const handleReject = async (actionId: string) => {
+    setError(null);
+    try {
+      await norythApi.agentRejectAction(actionId);
+      await reload();
+    } catch (err) {
+      setError(formatIpcError(err));
+    }
+  };
+
+  return (
+    <div className="border-b border-[var(--noryth-border-subtle)] bg-[var(--noryth-bg-canvas)] px-3 py-2 text-xs">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--noryth-text-secondary)]">
+          <ShieldCheck className="h-3.5 w-3.5 text-[var(--noryth-success)]" />
+          Sandbox ({pending.length} pending)
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setShowAudit((v) => !v);
+            void reload();
+          }}
+          className="text-[10px] text-[var(--noryth-text-muted)] hover:text-[var(--noryth-text-primary)]"
+        >
+          {showAudit ? "Hide Audit" : "Audit Log"}
+        </button>
+      </div>
+
+      {error && <div className="mt-1.5 text-[11px] text-[var(--noryth-danger)]">{error}</div>}
+
+      {pending.length > 0 && (
+        <div className="mt-2 space-y-2">
+          {pending.map((action) => (
+            <div
+              key={action.id}
+              className="noryth-fade-slide rounded-md border border-[var(--noryth-border-strong)] bg-[var(--noryth-bg-elevated)] p-2"
+            >
+              {action.payload.kind === "editProposal" ? (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 font-medium text-[var(--noryth-text-primary)]">
+                    <FileDiff className="h-3.5 w-3.5 text-[var(--noryth-warning)]" />
+                    <span className="truncate">{action.payload.relativePath}</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--noryth-text-muted)]">
+                    {action.payload.summary}
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 font-medium text-[var(--noryth-text-primary)]">
+                    <Terminal className="h-3.5 w-3.5 text-[var(--noryth-warning)]" />
+                    <span>Run Command</span>
+                  </div>
+                  <code className="block rounded bg-[var(--noryth-bg-canvas)] px-2 py-1 font-mono text-[11px] text-[var(--noryth-text-secondary)]">
+                    {action.payload.command}
+                  </code>
+                </div>
+              )}
+
+              <div className="mt-2 flex items-center gap-1.5">
+                <Button size="sm" variant="primary" onClick={() => void handleApprove(action)}>
+                  <Check className="h-3 w-3" />
+                  Approve
+                </Button>
+                <Button size="sm" variant="danger" onClick={() => void handleReject(action.id)}>
+                  <X className="h-3 w-3" />
+                  Reject
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showAudit && (
+        <div className="mt-2 max-h-32 space-y-1 overflow-y-auto border-t border-[var(--noryth-border-subtle)] pt-2 font-mono text-[10px]">
+          {audit.length === 0 ? (
+            <div className="text-[var(--noryth-text-muted)]">No agent tool calls yet.</div>
+          ) : (
+            audit.map((entry) => (
+              <div key={entry.id} className="flex items-center justify-between gap-2">
+                <span className="truncate text-[var(--noryth-text-secondary)]">
+                  [{entry.tool}] {entry.detail}
+                </span>
+                <span className="shrink-0 text-[var(--noryth-text-muted)]">{entry.outcome}</span>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

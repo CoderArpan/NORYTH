@@ -1843,6 +1843,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "noryth-agent"
+version = "0.1.0-alpha"
+dependencies = [
+ "noryth-core",
+ "noryth-filesystem",
+ "serde",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
 name = "noryth-ai"
 version = "0.1.0-alpha"
 dependencies = [
@@ -1866,6 +1877,7 @@ dependencies = [
 name = "noryth-desktop"
 version = "0.1.0-alpha"
 dependencies = [
+ "noryth-agent",
  "noryth-ai",
  "noryth-core",
  "noryth-filesystem",
