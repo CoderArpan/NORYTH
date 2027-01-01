@@ -5,8 +5,8 @@ import { Button } from "@noryth/design-system";
 import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
 
-export function AgentSandboxDrawer() {
-  const { refreshTree, appendOutput } = useWorkbenchStore();
+export function AgentSandboxDrawer({ refreshTrigger = 0 }: { refreshTrigger?: number }) {
+  const { refreshTree, reloadOpenTab, appendOutput } = useWorkbenchStore();
   const [pending, setPending] = useState<PendingAgentAction[]>([]);
   const [audit, setAudit] = useState<AgentAuditEntry[]>([]);
   const [showAudit, setShowAudit] = useState(false);
@@ -28,7 +28,7 @@ export function AgentSandboxDrawer() {
 
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, refreshTrigger]);
 
   const handleApprove = async (action: PendingAgentAction) => {
     setError(null);
@@ -37,6 +37,7 @@ export function AgentSandboxDrawer() {
       if (approved.payload.kind === "editProposal") {
         appendOutput(`Agent edit approved & applied: ${approved.payload.relativePath}`);
         await refreshTree();
+        await reloadOpenTab(approved.payload.relativePath);
       } else {
         appendOutput(`Agent command approved: ${approved.payload.command}`);
       }

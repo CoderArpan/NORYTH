@@ -1,11 +1,31 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { KeyRound, Loader2, RefreshCw, Send, Settings2, Sparkles, Trash2, Zap } from "lucide-react";
-import type { AiConfig, AiMessage, AiProviderKind, AiStreamChunkEvent } from "@noryth/shared-types";
+import {
+  Flame,
+  KeyRound,
+  Loader2,
+  RefreshCw,
+  Send,
+  Settings2,
+  Shield,
+  Sparkles,
+  Trash2,
+  Zap,
+} from "lucide-react";
+import type {
+  AgentToolRequest,
+  AiConfig,
+  AiMessage,
+  AiProviderKind,
+  AiStreamChunkEvent,
+  FileNode,
+} from "@noryth/shared-types";
 import { Button } from "@noryth/design-system";
 import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
 import { AgentSandboxDrawer } from "./AgentSandboxDrawer";
+
+type AssistantMode = "chat" | "agent" | "turbo";
 
 const PROVIDERS: {
   id: AiProviderKind;
@@ -39,8 +59,53 @@ const PROVIDERS: {
   },
 ];
 
+function flattenPaths(nodes: FileNode[], limit = 100): string[] {
+  const out: string[] = [];
+  const walk = (list: FileNode[]) => {
+    for (const n of list) {
+      if (out.length >= limit) return;
+      out.push(n.isDir ? `${n.path}/` : n.path);
+      if (n.isDir && n.children) walk(n.children);
+    }
+  };
+  walk(nodes);
+  return out;
+}
+
+function tryParseToolCall(text: string): AgentToolRequest | null {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = (fenced ? fenced[1] : text).trim();
+  const start = candidate.indexOf("{");
+  const end = candidate.lastIndexOf("}");
+  if (start === -1 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(candidate.slice(start, end + 1)) as Partial<AgentToolRequest>;
+    if (
+      parsed &&
+      typeof parsed.tool === "string" &&
+      ["readFile", "listFiles", "searchText", "proposeEdit", "runCommand"].includes(parsed.tool)
+    ) {
+      return parsed as AgentToolRequest;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function AiAssistantPanel() {
-  const { tabs, activeTabPath, aiMessages, setAiMessages, clearAiMessages } = useWorkbenchStore();
+  const {
+    workspace,
+    tree,
+    tabs,
+    activeTabPath,
+    aiMessages,
+    setAiMessages,
+    clearAiMessages,
+    refreshTree,
+    reloadOpenTab,
+    appendOutput,
+  } = useWorkbenchStore();
   const activeTab = tabs.find((t) => t.path === activeTabPath) ?? null;
 
   const [config, setConfig] = useState<AiConfig>({
@@ -53,8 +118,10 @@ export function AiAssistantPanel() {
   const [apiKeyDraft, setApiKeyDraft] = useState("");
   const [showConfig, setShowConfig] = useState(false);
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
-  const [includeActiveFile, setIncludeActiveFile] = useState(false);
+  const [includeRepoContext, setIncludeRepoContext] = useState(true);
   const [fastMode, setFastMode] = useState(true);
+  const [mode, setMode] = useState<AssistantMode>("agent");
+  const [sandboxTick, setSandboxTick] = useState(0);
 
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
@@ -138,19 +205,8 @@ export function AiAssistantPanel() {
     }
   };
 
-  const handleSend = async () => {
-    const trimmed = prompt.trim();
-    if (!trimmed || sending) return;
-
-    const userMsg: AiMessage = { role: "user", content: trimmed };
-    const nextHistory = [...aiMessages, userMsg];
-    const streamId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setAiMessages([...nextHistory, { role: "assistant", content: "" }]);
-    setPrompt("");
-    setSending(true);
-    setError(null);
-
-    const payload: AiMessage[] = [
+  const buildSystemMessages = (): AiMessage[] => {
+    const sys: AiMessage[] = [
       {
         role: "system",
         content:
@@ -158,14 +214,42 @@ export function AiAssistantPanel() {
       },
     ];
 
-    if (includeActiveFile && activeTab) {
-      payload.push({
+    if (includeRepoContext && workspace) {
+      const paths = flattenPaths(tree, 100);
+      sys.push({
+        role: "system",
+        content: `Open workspace: "${workspace.name}". Files:\n${paths.join("\n")}`,
+      });
+    }
+
+    if (includeRepoContext && activeTab) {
+      sys.push({
         role: "system",
         content: `Active file (${activeTab.path}, language: ${activeTab.language}):\n\`\`\`${activeTab.language}\n${activeTab.content.slice(0, 12000)}\n\`\`\``,
       });
     }
 
-    payload.push(...nextHistory);
+    if (mode !== "chat" && workspace) {
+      sys.push({
+        role: "system",
+        content: [
+          "You have access to workspace tools. To call a tool, respond ONLY with a single JSON object:",
+          '- {"tool":"readFile","relativePath":"path/to/file"}',
+          '- {"tool":"listFiles","maxDepth":4}',
+          '- {"tool":"searchText","query":"text","caseSensitive":false}',
+          '- {"tool":"proposeEdit","relativePath":"path/to/file","newContent":"full file content","summary":"short reason"}',
+          '- {"tool":"runCommand","command":"command to run"}',
+          "When you have the final answer for the user, respond in normal plain text/markdown without a tool JSON block.",
+        ].join("\n"),
+      });
+    }
+
+    return sys;
+  };
+
+  const streamSingleTurn = async (payload: AiMessage[]): Promise<string> => {
+    const streamId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setAiMessages((prev) => [...prev, { role: "assistant", content: "" }]);
 
     let unlisten: (() => void) | null = null;
     try {
@@ -193,14 +277,85 @@ export function AiAssistantPanel() {
         }
         return updated;
       });
+      return resp.content;
     } catch (err) {
       setAiMessages((prev) => {
         const last = prev[prev.length - 1];
         return last && last.role === "assistant" && !last.content ? prev.slice(0, -1) : prev;
       });
-      setError(formatIpcError(err));
+      throw err;
     } finally {
       unlisten?.();
+    }
+  };
+
+  const handleSend = async () => {
+    const trimmed = prompt.trim();
+    if (!trimmed || sending) return;
+
+    const userMsg: AiMessage = { role: "user", content: trimmed };
+    const workingHistory: AiMessage[] = [...aiMessages, userMsg];
+    setAiMessages(workingHistory);
+    setPrompt("");
+    setSending(true);
+    setError(null);
+
+    try {
+      const maxSteps = mode === "chat" || !workspace ? 1 : 5;
+      for (let step = 0; step < maxSteps; step++) {
+        const payload = [...buildSystemMessages(), ...workingHistory];
+        const reply = await streamSingleTurn(payload);
+        workingHistory.push({ role: "assistant", content: reply });
+
+        if (mode === "chat" || !workspace) break;
+
+        const toolReq = tryParseToolCall(reply);
+        if (!toolReq) break;
+
+        const res = await norythApi.agentExecuteTool(toolReq);
+        setSandboxTick((t) => t + 1);
+
+        if (res.status === "completed") {
+          const toolResultMsg: AiMessage = {
+            role: "user",
+            content: `Tool "${toolReq.tool}" result:\n${JSON.stringify(res.output).slice(0, 8000)}`,
+          };
+          workingHistory.push(toolResultMsg);
+          continue;
+        }
+
+        if (
+          mode === "turbo" &&
+          res.status === "requiresApproval" &&
+          res.action.payload.kind === "editProposal"
+        ) {
+          const approved = await norythApi.agentApproveAction(res.action.id);
+          setSandboxTick((t) => t + 1);
+          if (approved.payload.kind === "editProposal") {
+            appendOutput(`Turbo applied edit: ${approved.payload.relativePath}`);
+            await refreshTree();
+            await reloadOpenTab(approved.payload.relativePath);
+            workingHistory.push({
+              role: "user",
+              content: `Tool "proposeEdit" auto-approved in Turbo mode and applied to ${approved.payload.relativePath}.`,
+            });
+            continue;
+          }
+        }
+
+        // In Agent mode (or for runCommand in Turbo mode), stop and wait for user approval in Sandbox drawer.
+        setAiMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content: `Action staged for your approval in the Sandbox panel above (${res.action.payload.kind}).`,
+          },
+        ]);
+        break;
+      }
+    } catch (err) {
+      setError(formatIpcError(err));
+    } finally {
       setSending(false);
     }
   };
@@ -342,7 +497,7 @@ export function AiAssistantPanel() {
         </div>
       )}
 
-      <AgentSandboxDrawer />
+      <AgentSandboxDrawer refreshTrigger={sandboxTick} />
 
       <div className="flex-1 space-y-2.5 overflow-y-auto p-3 select-text">
         {aiMessages.length === 0 ? (
@@ -351,8 +506,10 @@ export function AiAssistantPanel() {
               Local-First &amp; BYOK AI
             </p>
             <p className="mt-1 text-[11px] text-[var(--noryth-text-muted)]">
-              Provider: <span className="font-mono">{config.provider}</span> ({config.model}). Zero
-              telemetry—API keys stay in your OS keychain.
+              {workspace
+                ? `Connected to "${workspace.name}". `
+                : "Open a folder for automatic repo access. "}
+              Provider: <span className="font-mono">{config.provider}</span> ({config.model}).
             </p>
           </div>
         ) : (
@@ -372,26 +529,44 @@ export function AiAssistantPanel() {
         {sending && (
           <div className="flex items-center gap-2 text-xs text-[var(--noryth-text-muted)]">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            <span>Thinking...</span>
+            <span>{mode === "turbo" ? "Turbo running..." : "Thinking..."}</span>
           </div>
         )}
       </div>
 
       <div className="space-y-2 border-t border-[var(--noryth-border-subtle)] p-2.5">
-        <div className="flex items-center justify-between gap-2">
-          {activeTab ? (
-            <label className="flex min-w-0 cursor-pointer items-center gap-1.5 text-[11px] text-[var(--noryth-text-muted)]">
-              <input
-                type="checkbox"
-                checked={includeActiveFile}
-                onChange={(e) => setIncludeActiveFile(e.target.checked)}
-                className="h-3 w-3 accent-[var(--noryth-accent)]"
-              />
-              <span className="truncate">Include: {activeTab.name}</span>
-            </label>
-          ) : (
-            <span />
-          )}
+        <div className="flex items-center justify-between gap-1">
+          <div className="flex items-center gap-1 rounded-md border border-[var(--noryth-border-subtle)] bg-[var(--noryth-bg-canvas)] p-0.5 text-[10px]">
+            {(
+              [
+                { id: "chat", label: "Chat", icon: Sparkles },
+                { id: "agent", label: "Agent", icon: Shield },
+                { id: "turbo", label: "Turbo", icon: Flame },
+              ] as const
+            ).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setMode(id)}
+                title={
+                  id === "turbo"
+                    ? "Turbo: auto-reads & auto-applies workspace edits (commands still require approval)"
+                    : id === "agent"
+                      ? "Agent: auto-reads workspace; edits & commands require approval"
+                      : "Chat: Q&A only"
+                }
+                className={`flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors ${
+                  mode === id
+                    ? "bg-[var(--noryth-accent-muted)] font-medium text-[var(--noryth-text-primary)]"
+                    : "text-[var(--noryth-text-muted)] hover:text-[var(--noryth-text-primary)]"
+                }`}
+              >
+                <Icon className="h-2.5 w-2.5" />
+                {label}
+              </button>
+            ))}
+          </div>
+
           {config.provider === "ollama" && (
             <button
               type="button"
@@ -408,6 +583,20 @@ export function AiAssistantPanel() {
             </button>
           )}
         </div>
+
+        <label className="flex cursor-pointer items-center gap-1.5 text-[10px] text-[var(--noryth-text-muted)]">
+          <input
+            type="checkbox"
+            checked={includeRepoContext}
+            onChange={(e) => setIncludeRepoContext(e.target.checked)}
+            className="h-3 w-3 accent-[var(--noryth-accent)]"
+          />
+          <span className="truncate">
+            Auto repo context{workspace ? `: ${workspace.name}` : ""}
+            {activeTab ? ` + ${activeTab.name}` : ""}
+          </span>
+        </label>
+
         <div className="flex items-end gap-1.5">
           <textarea
             rows={2}
@@ -419,7 +608,11 @@ export function AiAssistantPanel() {
                 void handleSend();
               }
             }}
-            placeholder="Ask NORYTH AI (Enter to send)..."
+            placeholder={
+              mode === "turbo"
+                ? "Turbo Mode: ask AI to inspect & edit repo..."
+                : "Ask NORYTH AI (Enter to send)..."
+            }
             className="min-w-0 flex-1 resize-none rounded-md border border-[var(--noryth-border-strong)] bg-[var(--noryth-bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--noryth-text-primary)] outline-none placeholder:text-[var(--noryth-text-muted)]"
           />
           <Button

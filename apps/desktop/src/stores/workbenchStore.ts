@@ -82,6 +82,7 @@ interface WorkbenchState {
 
   openFile: (relativePath: string) => Promise<void>;
   openFileAt: (relativePath: string, line: number, column: number) => Promise<void>;
+  reloadOpenTab: (relativePath: string) => Promise<void>;
   setActiveTab: (path: string) => void;
   updateTabContent: (path: string, content: string) => void;
   updateTabCursor: (path: string, line: number, column: number) => void;
@@ -238,6 +239,23 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
         nonce: Date.now(),
       },
     });
+  },
+
+  reloadOpenTab: async (relativePath: string) => {
+    const exists = get().tabs.some((t) => t.path === relativePath);
+    if (!exists) return;
+    try {
+      const doc = await norythApi.readFile(relativePath);
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.path === relativePath
+            ? { ...t, content: doc.content, savedContent: doc.content, isDirty: false }
+            : t,
+        ),
+      }));
+    } catch {
+      // Ignore if file was deleted
+    }
   },
 
   setActiveTab: (path) => set({ activeTabPath: path }),
