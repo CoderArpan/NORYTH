@@ -12,6 +12,7 @@ import type {
 import { Button } from "@noryth/design-system";
 import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
+import { NORYTH_THEMES } from "../settings/themes";
 
 interface TerminalTabEntry {
   clientId: string;
@@ -20,9 +21,14 @@ interface TerminalTabEntry {
 }
 
 function terminalTheme(theme: ThemeMode) {
-  return theme === "dark"
-    ? { background: "#090a0d", foreground: "#f4f4f5", cursor: "#e4e4e7" }
-    : { background: "#eceef2", foreground: "#18181b", cursor: "#27272a" };
+  const meta = NORYTH_THEMES.find((t) => t.id === theme) ?? NORYTH_THEMES[0];
+  return {
+    background: meta.swatches.canvas,
+    foreground: meta.swatches.text,
+    cursor: meta.swatches.accent,
+    cursorAccent: meta.swatches.canvas,
+    selectionBackground: meta.isDark ? "rgba(255, 255, 255, 0.16)" : "rgba(15, 23, 42, 0.16)",
+  };
 }
 
 interface TerminalInstanceProps {
@@ -74,6 +80,7 @@ function TerminalInstance({ tab, active, clearSignal }: TerminalInstanceProps) {
 
     const term = new XTerm({
       cursorBlink: true,
+      cursorStyle: "bar",
       fontSize: 13,
       fontFamily: "var(--noryth-font-mono)",
       theme: terminalTheme(useWorkbenchStore.getState().settings.theme),

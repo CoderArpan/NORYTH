@@ -50,6 +50,13 @@ export function CommandPalette() {
         action: () => toggleBottomPanel("terminal"),
       },
       {
+        id: "settings.open",
+        category: "Settings",
+        label: "Open Settings Page",
+        shortcut: "Ctrl+,",
+        action: () => useWorkbenchStore.getState().openSettingsPage(),
+      },
+      {
         id: "theme.toggle",
         category: "Appearance",
         label: `Switch Theme (Current: ${settings.theme})`,

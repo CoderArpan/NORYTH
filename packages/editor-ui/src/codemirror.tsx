@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
+  autocompletion,
+  closeBrackets,
+  closeBracketsKeymap,
+  completionKeymap,
+} from "@codemirror/autocomplete";
+import {
   EditorView,
   highlightActiveLine,
   highlightActiveLineGutter,
@@ -19,7 +25,7 @@ import {
 } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
-import { oneDark } from "@codemirror/theme-one-dark";
+import { oneDarkHighlightStyle } from "@codemirror/theme-one-dark";
 import { rust } from "@codemirror/lang-rust";
 import { javascript } from "@codemirror/lang-javascript";
 import { json } from "@codemirror/lang-json";
@@ -37,8 +43,27 @@ import { xml } from "@codemirror/lang-xml";
 import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { dockerFile } from "@codemirror/legacy-modes/mode/dockerfile";
+import { csharp, dart, kotlin, objectiveC, scala } from "@codemirror/legacy-modes/mode/clike";
+import { swift } from "@codemirror/legacy-modes/mode/swift";
+import { ruby } from "@codemirror/legacy-modes/mode/ruby";
+import { lua } from "@codemirror/legacy-modes/mode/lua";
+import { perl } from "@codemirror/legacy-modes/mode/perl";
+import { r } from "@codemirror/legacy-modes/mode/r";
+import { haskell } from "@codemirror/legacy-modes/mode/haskell";
+import { clojure } from "@codemirror/legacy-modes/mode/clojure";
+import { erlang } from "@codemirror/legacy-modes/mode/erlang";
+import { julia } from "@codemirror/legacy-modes/mode/julia";
+import { groovy } from "@codemirror/legacy-modes/mode/groovy";
+import { powerShell } from "@codemirror/legacy-modes/mode/powershell";
+import { cmake } from "@codemirror/legacy-modes/mode/cmake";
+import { protobuf } from "@codemirror/legacy-modes/mode/protobuf";
+import { properties } from "@codemirror/legacy-modes/mode/properties";
+import { diff } from "@codemirror/legacy-modes/mode/diff";
+import { nginx } from "@codemirror/legacy-modes/mode/nginx";
+import { stex } from "@codemirror/legacy-modes/mode/stex";
 import type { LanguageId, ThemeMode } from "@noryth/shared-types";
 import type { NorythEditorProps } from "./abstraction";
+import { createCompletionSource } from "./completions";
 
 const markdownCodeLanguages = [
   LanguageDescription.of({ name: "rust", alias: ["rs"], support: rust() }),
@@ -99,6 +124,36 @@ export function languageExtension(language: LanguageId): Extension {
       return cpp();
     case "java":
       return java();
+    case "csharp":
+      return StreamLanguage.define(csharp);
+    case "kotlin":
+      return StreamLanguage.define(kotlin);
+    case "scala":
+      return StreamLanguage.define(scala);
+    case "dart":
+      return StreamLanguage.define(dart);
+    case "objectivec":
+      return StreamLanguage.define(objectiveC);
+    case "swift":
+      return StreamLanguage.define(swift);
+    case "ruby":
+      return StreamLanguage.define(ruby);
+    case "lua":
+      return StreamLanguage.define(lua);
+    case "perl":
+      return StreamLanguage.define(perl);
+    case "r":
+      return StreamLanguage.define(r);
+    case "haskell":
+      return StreamLanguage.define(haskell);
+    case "clojure":
+      return StreamLanguage.define(clojure);
+    case "erlang":
+      return StreamLanguage.define(erlang);
+    case "julia":
+      return StreamLanguage.define(julia);
+    case "groovy":
+      return StreamLanguage.define(groovy);
     case "php":
       return php();
     case "sql":
@@ -122,14 +177,38 @@ export function languageExtension(language: LanguageId): Extension {
       return yaml();
     case "shell":
       return StreamLanguage.define(shell);
+    case "powershell":
+      return StreamLanguage.define(powerShell);
     case "dockerfile":
       return StreamLanguage.define(dockerFile);
+    case "cmake":
+      return StreamLanguage.define(cmake);
+    case "protobuf":
+      return StreamLanguage.define(protobuf);
+    case "properties":
+      return StreamLanguage.define(properties);
+    case "diff":
+      return StreamLanguage.define(diff);
+    case "nginx":
+      return StreamLanguage.define(nginx);
+    case "latex":
+      return StreamLanguage.define(stex);
     default:
       return [];
   }
 }
 
+const LIGHT_THEMES = new Set<ThemeMode>([
+  "light",
+  "paper",
+  "alabaster",
+  "latte",
+  "solarlight",
+  "eink",
+]);
+
 export function themeExtension(theme: ThemeMode, fontSize: number): Extension {
+  const isDark = !LIGHT_THEMES.has(theme);
   const base = EditorView.theme(
     {
       "&": {
@@ -143,6 +222,10 @@ export function themeExtension(theme: ThemeMode, fontSize: number): Extension {
         overflow: "auto",
         fontFamily: "var(--noryth-font-mono)",
         lineHeight: "1.6",
+        backgroundColor: "var(--noryth-bg-canvas)",
+      },
+      ".cm-content": {
+        caretColor: "var(--noryth-accent)",
       },
       ".cm-gutters": {
         backgroundColor: "var(--noryth-bg-canvas)",
@@ -154,20 +237,114 @@ export function themeExtension(theme: ThemeMode, fontSize: number): Extension {
         color: "var(--noryth-text-primary)",
       },
       ".cm-activeLine": {
-        backgroundColor:
-          theme === "dark" ? "rgba(255, 255, 255, 0.035)" : "rgba(15, 23, 42, 0.035)",
+        backgroundColor: isDark ? "rgba(255, 255, 255, 0.035)" : "rgba(15, 23, 42, 0.035)",
       },
-      ".cm-cursor": {
+      "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": {
+        backgroundColor: "var(--noryth-accent-muted)",
+      },
+      ".cm-cursor, .cm-dropCursor": {
         borderLeftColor: "var(--noryth-accent)",
       },
+      ".cm-panels": {
+        backgroundColor: "var(--noryth-bg-elevated)",
+        color: "var(--noryth-text-primary)",
+        borderTop: "1px solid var(--noryth-border-subtle)",
+        borderBottom: "1px solid var(--noryth-border-subtle)",
+        backdropFilter: "blur(20px)",
+      },
+      ".cm-search": {
+        padding: "8px 12px",
+        fontFamily: "var(--noryth-font-sans)",
+        fontSize: "12px",
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: "6px",
+      },
+      ".cm-textfield": {
+        backgroundColor: "var(--noryth-bg-canvas)",
+        color: "var(--noryth-text-primary)",
+        border: "1px solid var(--noryth-border-strong)",
+        borderRadius: "6px",
+        padding: "3px 8px",
+        fontSize: "12px",
+        outline: "none",
+      },
+      ".cm-textfield:focus": {
+        borderColor: "var(--noryth-accent)",
+      },
+      ".cm-button": {
+        backgroundImage: "none",
+        backgroundColor: "var(--noryth-bg-surface)",
+        color: "var(--noryth-text-primary)",
+        border: "1px solid var(--noryth-border-strong)",
+        borderRadius: "6px",
+        padding: "3px 8px",
+        fontSize: "11px",
+        cursor: "pointer",
+      },
+      ".cm-button:hover": {
+        backgroundColor: "var(--noryth-bg-hover)",
+        borderColor: "var(--noryth-accent)",
+      },
+      ".cm-searchMatch": {
+        backgroundColor: "var(--noryth-accent-muted)",
+        outline: "1px solid var(--noryth-accent)",
+        borderRadius: "2px",
+      },
+      ".cm-searchMatch-selected": {
+        backgroundColor: "var(--noryth-accent)",
+        color: "var(--noryth-accent-foreground)",
+      },
+      ".cm-tooltip": {
+        backgroundColor: "var(--noryth-bg-elevated)",
+        color: "var(--noryth-text-primary)",
+        border: "1px solid var(--noryth-border-strong)",
+        borderRadius: "8px",
+        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.28)",
+        overflow: "hidden",
+      },
+      ".cm-tooltip.cm-tooltip-autocomplete > ul": {
+        fontFamily: "var(--noryth-font-mono)",
+        fontSize: "12px",
+        maxHeight: "220px",
+      },
+      ".cm-tooltip.cm-tooltip-autocomplete > ul > li": {
+        padding: "4px 8px",
+        display: "flex",
+        alignItems: "center",
+        gap: "6px",
+      },
+      ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
+        backgroundColor: "var(--noryth-accent-muted)",
+        color: "var(--noryth-text-primary)",
+      },
+      ".cm-completionDetail": {
+        color: "var(--noryth-text-muted)",
+        fontSize: "11px",
+        marginLeft: "auto",
+      },
+      ".cm-completionMatchedText": {
+        color: "var(--noryth-accent)",
+        textDecoration: "none",
+        fontWeight: "600",
+      },
     },
-    { dark: theme === "dark" },
+    { dark: isDark },
   );
 
-  if (theme === "dark") {
-    return [oneDark, base];
+  if (isDark) {
+    return [syntaxHighlighting(oneDarkHighlightStyle, { fallback: true }), base];
   }
   return [syntaxHighlighting(defaultHighlightStyle, { fallback: true }), base];
+}
+
+export function languageWithCompletions(language: LanguageId): Extension {
+  const langExt = languageExtension(language);
+  const completionExt = EditorState.languageData.of(() => [
+    { autocomplete: createCompletionSource(language) },
+  ]);
+  return [langExt, completionExt];
 }
 
 export function CodeMirrorEditor({
@@ -212,11 +389,20 @@ export function CodeMirrorEditor({
         saveKeymap,
         history(),
         bracketMatching(),
+        closeBrackets(),
+        autocompletion({ activateOnTyping: true }),
         highlightSelectionMatches(),
         highlightActiveLine(),
         highlightActiveLineGutter(),
-        keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
-        languageComp.current.of(languageExtension(language)),
+        keymap.of([
+          ...closeBracketsKeymap,
+          ...completionKeymap,
+          ...defaultKeymap,
+          ...historyKeymap,
+          ...searchKeymap,
+          indentWithTab,
+        ]),
+        languageComp.current.of(languageWithCompletions(language)),
         themeComp.current.of(themeExtension(settings.theme, settings.fontSize)),
         wrapComp.current.of(settings.wordWrap ? EditorView.lineWrapping : []),
         gutterComp.current.of(settings.lineNumbers ? lineNumbers() : []),
@@ -269,7 +455,7 @@ export function CodeMirrorEditor({
     if (!view) return;
     view.dispatch({
       effects: [
-        languageComp.current.reconfigure(languageExtension(language)),
+        languageComp.current.reconfigure(languageWithCompletions(language)),
         themeComp.current.reconfigure(themeExtension(settings.theme, settings.fontSize)),
         wrapComp.current.reconfigure(settings.wordWrap ? EditorView.lineWrapping : []),
         gutterComp.current.reconfigure(settings.lineNumbers ? lineNumbers() : []),

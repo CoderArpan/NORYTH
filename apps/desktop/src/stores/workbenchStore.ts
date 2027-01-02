@@ -9,6 +9,7 @@ import type {
   SidebarView,
   WorkspaceInfo,
 } from "@noryth/shared-types";
+import { isDarkTheme } from "../features/settings/themes";
 import { formatIpcError, isTauriRuntime, norythApi } from "../services/ipc";
 
 const AI_HISTORY_STORAGE_PREFIX = "noryth.ai.chatHistory.";
@@ -65,11 +66,13 @@ function persistAiMessages(messages: AiMessage[], rootPath?: string | null) {
 
 const DEFAULT_SETTINGS: EditorSettings = {
   theme: "dark",
+  iconPack: "noryth",
   fontSize: 14,
   tabSize: 2,
   wordWrap: false,
   lineNumbers: true,
   insertSpaces: true,
+  autoSave: false,
 };
 
 interface WorkbenchState {
@@ -84,6 +87,7 @@ interface WorkbenchState {
 
   settings: EditorSettings;
   sidebarVisible: boolean;
+  settingsOpen: boolean;
   sidebarView: SidebarView;
   bottomPanelVisible: boolean;
   bottomPanelTab: BottomPanelTab;
@@ -100,6 +104,8 @@ interface WorkbenchState {
   clearError: () => void;
   appendOutput: (line: string) => void;
   setSidebarVisible: (visible: boolean) => void;
+  openSettingsPage: () => void;
+  closeSettingsPage: () => void;
   setSidebarView: (view: SidebarView) => void;
   toggleSidebar: () => void;
   setBottomPanelVisible: (visible: boolean) => void;
@@ -145,6 +151,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
 
   settings: DEFAULT_SETTINGS,
   sidebarVisible: true,
+  settingsOpen: false,
   sidebarView: "explorer",
   bottomPanelVisible: true,
   bottomPanelTab: "terminal",
@@ -175,6 +182,8 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     })),
 
   setSidebarVisible: (visible) => set({ sidebarVisible: visible }),
+  openSettingsPage: () => set({ settingsOpen: true }),
+  closeSettingsPage: () => set({ settingsOpen: false }),
   setSidebarView: (view) =>
     set((s) => {
       if (s.sidebarVisible && s.sidebarView === view) {
@@ -241,7 +250,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
   openFile: async (relativePath: string) => {
     const existing = get().tabs.find((t) => t.path === relativePath);
     if (existing) {
-      set({ activeTabPath: relativePath });
+      set({ activeTabPath: relativePath, settingsOpen: false });
       return;
     }
 
@@ -260,6 +269,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
       set((state) => ({
         tabs: [...state.tabs, tab],
         activeTabPath: tab.path,
+        settingsOpen: false,
         errorBanner: null,
       }));
     } catch (err) {
@@ -296,7 +306,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
     }
   },
 
-  setActiveTab: (path) => set({ activeTabPath: path }),
+  setActiveTab: (path) => set({ activeTabPath: path, settingsOpen: false }),
 
   updateTabContent: (path, content) =>
     set((state) => ({
@@ -436,7 +446,7 @@ export const useWorkbenchStore = create<WorkbenchState>((set, get) => ({
 
   toggleTheme: async () => {
     const current = get().settings;
-    const nextTheme = current.theme === "dark" ? "light" : "dark";
+    const nextTheme = isDarkTheme(current.theme) ? "light" : "dark";
     await get().updateSettings({ ...current, theme: nextTheme });
   },
 }));

@@ -416,6 +416,20 @@ impl WorkspaceFs {
         case_sensitive: bool,
         max_results: usize,
     ) -> NorythResult<SearchResult> {
+        self.search_text_filtered(query, case_sensitive, max_results, &|_| false)
+    }
+
+    /// Searches UTF-8 text files in the workspace while skipping any relative path where `should_skip` returns true.
+    pub fn search_text_filtered<F>(
+        &self,
+        query: &str,
+        case_sensitive: bool,
+        max_results: usize,
+        should_skip: &F,
+    ) -> NorythResult<SearchResult>
+    where
+        F: Fn(&str) -> bool,
+    {
         let trimmed = query.trim();
         if trimmed.is_empty() {
             return Err(NorythError::InvalidInput(
@@ -442,6 +456,7 @@ impl WorkspaceFs {
             &needle,
             case_sensitive,
             limit,
+            should_skip,
             &mut matches,
             &mut files_searched,
             &mut total_bytes_read,
@@ -456,7 +471,7 @@ impl WorkspaceFs {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn search_dir_recursive(
+    fn search_dir_recursive<F>(
         &self,
         abs_dir: &Path,
         rel_dir: &Path,
@@ -464,11 +479,15 @@ impl WorkspaceFs {
         needle: &str,
         case_sensitive: bool,
         limit: usize,
+        should_skip: &F,
         matches: &mut Vec<SearchMatch>,
         files_searched: &mut usize,
         total_bytes_read: &mut u64,
         truncated: &mut bool,
-    ) -> NorythResult<()> {
+    ) -> NorythResult<()>
+    where
+        F: Fn(&str) -> bool,
+    {
         if *truncated || depth > MAX_SEARCH_DEPTH {
             if depth > MAX_SEARCH_DEPTH {
                 *truncated = true;
@@ -498,6 +517,11 @@ impl WorkspaceFs {
                 rel_dir.join(&name)
             };
 
+            let rel_str = rel_path.to_string_lossy().replace('\\', "/");
+            if should_skip(&rel_str) {
+                continue;
+            }
+
             if file_type.is_dir() {
                 if IGNORED_DIRS.contains(&name.as_str()) {
                     continue;
@@ -509,6 +533,7 @@ impl WorkspaceFs {
                     needle,
                     case_sensitive,
                     limit,
+                    should_skip,
                     matches,
                     files_searched,
                     total_bytes_read,

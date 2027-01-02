@@ -98,7 +98,66 @@ impl From<NorythError> for IpcError {
 pub enum ThemeMode {
     #[default]
     Dark,
+    Midnight,
+    Nord,
+    Forest,
+    Amber,
+    Catppuccin,
+    Rose,
+    Dracula,
+    Gruvbox,
+    Solarized,
+    Kanagawa,
+    Everforest,
+    Monokai,
+    Zenburn,
+    Vesper,
+    Graphite,
+    Tokyonight,
+    Ayu,
+    Palenight,
+    Onedark,
+    Githubdark,
+    Nightowl,
+    Cobalt,
+    Moonlight,
+    Oxocarbon,
+    Poimandres,
+    Horizon,
+    Sonokai,
+    Iceberg,
+    Material,
+    Kimbie,
+    Copper,
     Light,
+    Paper,
+    Alabaster,
+    Latte,
+    Solarlight,
+    Eink,
+}
+
+/// Supported file & folder icon packs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum IconPackId {
+    #[default]
+    Noryth,
+    Minimal,
+    Symbols,
+    Vivid,
+    Pastel,
+    Nordic,
+    Amber,
+    Blueprint,
+    Terminal,
+    Outline,
+    Duotone,
+    Brutalist,
+    Pill,
+    Eink,
+    Ocean,
+    Autumn,
 }
 
 /// Core editor configuration persisted across sessions.
@@ -106,22 +165,28 @@ pub enum ThemeMode {
 #[serde(rename_all = "camelCase")]
 pub struct EditorSettings {
     pub theme: ThemeMode,
+    #[serde(default)]
+    pub icon_pack: IconPackId,
     pub font_size: u16,
     pub tab_size: u8,
     pub word_wrap: bool,
     pub line_numbers: bool,
     pub insert_spaces: bool,
+    #[serde(default)]
+    pub auto_save: bool,
 }
 
 impl Default for EditorSettings {
     fn default() -> Self {
         Self {
             theme: ThemeMode::Dark,
+            icon_pack: IconPackId::Noryth,
             font_size: 14,
             tab_size: 2,
             word_wrap: false,
             line_numbers: true,
             insert_spaces: true,
+            auto_save: false,
         }
     }
 }

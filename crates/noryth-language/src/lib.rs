@@ -14,6 +14,21 @@ pub enum LanguageId {
     Go,
     Cpp,
     Java,
+    Csharp,
+    Kotlin,
+    Scala,
+    Dart,
+    Objectivec,
+    Swift,
+    Ruby,
+    Lua,
+    Perl,
+    R,
+    Haskell,
+    Clojure,
+    Erlang,
+    Julia,
+    Groovy,
     Php,
     Sql,
     Json,
@@ -24,7 +39,14 @@ pub enum LanguageId {
     Toml,
     Yaml,
     Shell,
+    Powershell,
     Dockerfile,
+    Cmake,
+    Protobuf,
+    Properties,
+    Diff,
+    Nginx,
+    Latex,
     Plaintext,
 }
 
@@ -41,6 +63,21 @@ impl LanguageId {
             Self::Go => "Go",
             Self::Cpp => "C / C++",
             Self::Java => "Java",
+            Self::Csharp => "C#",
+            Self::Kotlin => "Kotlin",
+            Self::Scala => "Scala",
+            Self::Dart => "Dart",
+            Self::Objectivec => "Objective-C",
+            Self::Swift => "Swift",
+            Self::Ruby => "Ruby",
+            Self::Lua => "Lua",
+            Self::Perl => "Perl",
+            Self::R => "R",
+            Self::Haskell => "Haskell",
+            Self::Clojure => "Clojure",
+            Self::Erlang => "Erlang",
+            Self::Julia => "Julia",
+            Self::Groovy => "Groovy",
             Self::Php => "PHP",
             Self::Sql => "SQL",
             Self::Json => "JSON",
@@ -51,7 +88,14 @@ impl LanguageId {
             Self::Toml => "TOML",
             Self::Yaml => "YAML",
             Self::Shell => "Shell",
+            Self::Powershell => "PowerShell",
             Self::Dockerfile => "Dockerfile",
+            Self::Cmake => "CMake",
+            Self::Protobuf => "Protobuf",
+            Self::Properties => "INI / Properties",
+            Self::Diff => "Diff / Patch",
+            Self::Nginx => "Nginx",
+            Self::Latex => "LaTeX",
             Self::Plaintext => "Plain Text",
         }
     }
@@ -64,13 +108,23 @@ pub fn detect_language(path: &Path) -> LanguageId {
         if lower == "dockerfile" || lower.starts_with("dockerfile.") {
             return LanguageId::Dockerfile;
         }
+        if lower.starts_with(".env") {
+            return LanguageId::Properties;
+        }
         match lower.as_str() {
-            "cargo.lock" | "cargo.toml" => return LanguageId::Toml,
+            "cargo.lock" | "cargo.toml" | "pyproject.toml" => return LanguageId::Toml,
             "package.json" | "tsconfig.json" | ".prettierrc" | ".eslintrc" => {
                 return LanguageId::Json
             }
-            ".bashrc" | ".zshrc" | ".profile" => return LanguageId::Shell,
+            ".bashrc" | ".zshrc" | ".profile" | "makefile" => return LanguageId::Shell,
             "go.mod" | "go.sum" => return LanguageId::Go,
+            "cmakelists.txt" => return LanguageId::Cmake,
+            "gemfile" | "rakefile" | "podfile" => return LanguageId::Ruby,
+            "jenkinsfile" => return LanguageId::Groovy,
+            "nginx.conf" => return LanguageId::Nginx,
+            ".gitignore" | ".gitattributes" | ".editorconfig" | ".npmrc" => {
+                return LanguageId::Properties
+            }
             _ => {}
         }
     }
@@ -91,6 +145,21 @@ pub fn detect_language(path: &Path) -> LanguageId {
         Some("c") | Some("h") | Some("cpp") | Some("cc") | Some("cxx") | Some("hpp")
         | Some("hh") => LanguageId::Cpp,
         Some("java") => LanguageId::Java,
+        Some("cs") => LanguageId::Csharp,
+        Some("kt") | Some("kts") => LanguageId::Kotlin,
+        Some("scala") | Some("sc") => LanguageId::Scala,
+        Some("dart") => LanguageId::Dart,
+        Some("m") | Some("mm") => LanguageId::Objectivec,
+        Some("swift") => LanguageId::Swift,
+        Some("rb") | Some("rake") => LanguageId::Ruby,
+        Some("lua") => LanguageId::Lua,
+        Some("pl") | Some("pm") => LanguageId::Perl,
+        Some("r") | Some("rmd") => LanguageId::R,
+        Some("hs") => LanguageId::Haskell,
+        Some("clj") | Some("cljs") | Some("cljc") | Some("edn") => LanguageId::Clojure,
+        Some("erl") | Some("hrl") => LanguageId::Erlang,
+        Some("jl") => LanguageId::Julia,
+        Some("groovy") | Some("gradle") => LanguageId::Groovy,
         Some("php") => LanguageId::Php,
         Some("sql") => LanguageId::Sql,
         Some("json") | Some("jsonc") => LanguageId::Json,
@@ -100,8 +169,15 @@ pub fn detect_language(path: &Path) -> LanguageId {
         Some("xml") | Some("svg") => LanguageId::Xml,
         Some("toml") => LanguageId::Toml,
         Some("yml") | Some("yaml") => LanguageId::Yaml,
-        Some("sh") | Some("bash") | Some("zsh") | Some("ps1") => LanguageId::Shell,
+        Some("sh") | Some("bash") | Some("zsh") => LanguageId::Shell,
+        Some("ps1") | Some("psm1") | Some("psd1") => LanguageId::Powershell,
         Some("dockerfile") => LanguageId::Dockerfile,
+        Some("cmake") => LanguageId::Cmake,
+        Some("proto") => LanguageId::Protobuf,
+        Some("properties") | Some("ini") | Some("cfg") | Some("conf") => LanguageId::Properties,
+        Some("diff") | Some("patch") => LanguageId::Diff,
+        Some("nginx") => LanguageId::Nginx,
+        Some("tex") | Some("sty") | Some("cls") => LanguageId::Latex,
         _ => LanguageId::Plaintext,
     }
 }
@@ -125,6 +201,20 @@ mod tests {
         assert_eq!(
             detect_language(Path::new("README.md")),
             LanguageId::Markdown
+        );
+        assert_eq!(detect_language(Path::new("Program.cs")), LanguageId::Csharp);
+        assert_eq!(detect_language(Path::new("Main.kt")), LanguageId::Kotlin);
+        assert_eq!(
+            detect_language(Path::new("deploy.ps1")),
+            LanguageId::Powershell
+        );
+        assert_eq!(
+            detect_language(Path::new("schema.proto")),
+            LanguageId::Protobuf
+        );
+        assert_eq!(
+            detect_language(Path::new("CMakeLists.txt")),
+            LanguageId::Cmake
         );
         assert_eq!(
             detect_language(Path::new("unknown.xyz")),

@@ -46,7 +46,7 @@ impl SettingsStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use noryth_core::ThemeMode;
+    use noryth_core::{IconPackId, ThemeMode};
 
     #[test]
     fn roundtrip_settings_persistence() {
@@ -58,11 +58,13 @@ mod tests {
 
         let updated = EditorSettings {
             theme: ThemeMode::Light,
+            icon_pack: IconPackId::Vivid,
             font_size: 16,
             tab_size: 4,
             word_wrap: true,
             line_numbers: true,
             insert_spaces: false,
+            auto_save: true,
         };
         store.save(&updated).unwrap();
         assert_eq!(store.load().unwrap(), updated);

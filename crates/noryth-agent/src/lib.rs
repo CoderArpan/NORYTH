@@ -355,7 +355,9 @@ impl AgentSandbox {
                         "workspace search capability is disabled".to_string(),
                     ));
                 }
-                let res = ws.search_text(&query, case_sensitive, 100)?;
+                let res = ws.search_text_filtered(&query, case_sensitive, 100, &|rel| {
+                    self.is_blocked_path(rel)
+                })?;
                 self.record_audit("searchText", AuditOutcome::Allowed, &query);
                 to_completed(res)
             }
@@ -453,9 +455,10 @@ impl AgentSandbox {
                     args.push(rel.to_string());
                 }
                 let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
-                let out = run_git(ws.root(), &arg_refs)?;
+                let raw_diff = run_git(ws.root(), &arg_refs)?;
+                let filtered = filter_sensitive_git_diff(&raw_diff, |p| self.is_blocked_path(p));
                 self.record_audit("gitDiff", AuditOutcome::Allowed, "diff");
-                to_completed(out)
+                to_completed(filtered)
             }
             AgentToolRequest::GitLog { limit } => {
                 self.ensure_git_allowed("gitLog")?;
@@ -818,6 +821,25 @@ fn to_completed<T: Serialize>(value: T) -> NorythResult<AgentToolExecutionResult
     })
 }
 
+fn kill_process_tree(pid: u32) {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = Command::new("taskkill")
+            .args(["/F", "/T", "/PID", &pid.to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = Command::new("pkill")
+            .args(["-TERM", "-P", &pid.to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
 fn run_git(cwd: &Path, args: &[&str]) -> NorythResult<String> {
     let output = Command::new("git")
         .args(args)
@@ -836,6 +858,39 @@ fn run_git(cwd: &Path, args: &[&str]) -> NorythResult<String> {
 
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     Ok(stdout.chars().take(16_000).collect())
+}
+
+fn filter_sensitive_git_diff<F>(diff: &str, is_blocked: F) -> String
+where
+    F: Fn(&str) -> bool,
+{
+    if !diff.contains("diff --git ") {
+        return diff.to_string();
+    }
+
+    let mut output = String::with_capacity(diff.len());
+    let mut skip_section = false;
+
+    for line in diff.split_inclusive('\n') {
+        if let Some(rest) = line.strip_prefix("diff --git ") {
+            skip_section = false;
+            let mut parts = rest.split_whitespace();
+            if let (Some(a_path), Some(b_path)) = (parts.next(), parts.next()) {
+                let a_rel = a_path.strip_prefix("a/").unwrap_or(a_path);
+                let b_rel = b_path.strip_prefix("b/").unwrap_or(b_path);
+                if is_blocked(a_rel) || is_blocked(b_rel) {
+                    skip_section = true;
+                    output.push_str(&format!("[REDACTED sensitive diff for {b_rel}]\n"));
+                    continue;
+                }
+            }
+        }
+        if !skip_section {
+            output.push_str(line);
+        }
+    }
+
+    output
 }
 
 fn execute_approved_shell(cwd: &Path, command: &str) -> NorythResult<CommandExecutionOutput> {
@@ -884,6 +939,7 @@ fn execute_approved_shell(cwd: &Path, command: &str) -> NorythResult<CommandExec
             Ok(None) => {
                 if start.elapsed() >= COMMAND_TIMEOUT {
                     timed_out = true;
+                    kill_process_tree(child.id());
                     let _ = child.kill();
                     let _ = child.wait();
                     break -1;
@@ -1148,5 +1204,65 @@ mod tests {
         };
         sandbox.approve_action(Some(&pair.ws), &del_id).unwrap();
         assert!(pair.ws.read_file("b.rs").is_err());
+    }
+
+    #[test]
+    fn search_text_excludes_sensitive_files() {
+        let pair = make_temp_ws("search_secrets");
+        pair.ws
+            .write_file(".env", "API_SECRET=super_secret_token_123\n")
+            .unwrap();
+        pair.ws
+            .write_file(".env.local", "API_SECRET=another_secret_456\n")
+            .unwrap();
+        pair.ws.create_dir("src").unwrap();
+        pair.ws
+            .write_file("src/main.rs", "const API_SECRET: &str = \"placeholder\";\n")
+            .unwrap();
+
+        let sandbox = AgentSandbox::default();
+        let res = sandbox
+            .execute_tool(
+                &pair.ws,
+                AgentToolRequest::SearchText {
+                    query: "API_SECRET".to_string(),
+                    case_sensitive: true,
+                },
+            )
+            .unwrap();
+
+        match res {
+            AgentToolExecutionResult::Completed { output } => {
+                let text = serde_json::to_string(&output).unwrap();
+                assert!(text.contains("main.rs"));
+                assert!(!text.contains("super_secret_token_123"));
+                assert!(!text.contains("another_secret_456"));
+                assert!(!text.contains(".env"));
+            }
+            _ => panic!("expected completed search result"),
+        }
+    }
+
+    #[test]
+    fn git_diff_redacts_sensitive_files() {
+        let sandbox = AgentSandbox::default();
+        let sample_diff = "\
+diff --git a/.env.production b/.env.production
+index 1111111..2222222 100644
+--- a/.env.production
++++ b/.env.production
+@@ -1 +1 @@
++SECRET_KEY=leaked_value
+diff --git a/src/lib.rs b/src/lib.rs
+index 3333333..4444444 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1 +1 @@
++pub fn ok() {}
+";
+        let filtered = filter_sensitive_git_diff(sample_diff, |p| sandbox.is_blocked_path(p));
+        assert!(!filtered.contains("leaked_value"));
+        assert!(filtered.contains("[REDACTED sensitive diff for .env.production]"));
+        assert!(filtered.contains("pub fn ok() {}"));
     }
 }
