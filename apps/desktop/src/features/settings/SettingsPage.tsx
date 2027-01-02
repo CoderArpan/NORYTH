@@ -267,7 +267,7 @@ export function SettingsPage() {
                             <FileTypeIcon name="main.rs" pack={pack.id} className="h-4 w-4" />
                             <FileTypeIcon name="App.tsx" pack={pack.id} className="h-4 w-4" />
                             <FileTypeIcon name="README.md" pack={pack.id} className="h-4 w-4" />
-                            <FileTypeIcon name="Cargo.toml" pack={pack.id} className="h-4 w-4" />
+                            <FileTypeIcon name="app.py" pack={pack.id} className="h-4 w-4" />
                           </div>
                           {active && (
                             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--noryth-accent)] text-[var(--noryth-accent-foreground)]">
@@ -469,7 +469,7 @@ export function SettingsPage() {
                             <FileTypeIcon name="main.rs" pack={pack.id} className="h-4 w-4" />
                             <FileTypeIcon name="App.tsx" pack={pack.id} className="h-4 w-4" />
                             <FileTypeIcon name="README.md" pack={pack.id} className="h-4 w-4" />
-                            <FileTypeIcon name="Cargo.toml" pack={pack.id} className="h-4 w-4" />
+                            <FileTypeIcon name="app.py" pack={pack.id} className="h-4 w-4" />
                           </div>
                           {active && (
                             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--noryth-accent)] text-[var(--noryth-accent-foreground)]">
@@ -547,7 +547,7 @@ export function SettingsPage() {
                             <FileTypeIcon name="main.rs" pack={pack.id} className="h-4 w-4" />
                             <FileTypeIcon name="App.tsx" pack={pack.id} className="h-4 w-4" />
                             <FileTypeIcon name="README.md" pack={pack.id} className="h-4 w-4" />
-                            <FileTypeIcon name="Cargo.toml" pack={pack.id} className="h-4 w-4" />
+                            <FileTypeIcon name="app.py" pack={pack.id} className="h-4 w-4" />
                           </div>
                           {active && (
                             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--noryth-accent)] text-[var(--noryth-accent-foreground)]">
