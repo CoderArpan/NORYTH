@@ -1,5 +1,5 @@
 use noryth_core::{NorythError, NorythResult};
-use noryth_filesystem::WorkspaceFs;
+use noryth_filesystem::{FileNode, WorkspaceFs};
 use noryth_language::detect_language;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -16,16 +16,37 @@ const MAX_COMMAND_OUTPUT_BYTES: u64 = 16 * 1024;
 
 const DEFAULT_BLOCKED_NAMES: &[&str] = &[
     ".env",
+    ".envrc",
     ".npmrc",
     ".pypirc",
     ".netrc",
+    "_netrc",
+    ".pgpass",
+    ".my.cnf",
+    ".git-credentials",
+    "credentials",
     "credentials.json",
+    "application_default_credentials.json",
+    "kubeconfig",
     "id_rsa",
     "id_ed25519",
     "id_ecdsa",
 ];
-const DEFAULT_BLOCKED_DIRS: &[&str] = &[".ssh", ".aws", ".kube", ".git/config", ".git/credentials"];
-const DEFAULT_BLOCKED_EXTENSIONS: &[&str] = &[".env", ".pem", ".key", ".p12", ".pfx", ".jks"];
+const DEFAULT_BLOCKED_DIRS: &[&str] = &[
+    ".ssh",
+    ".aws",
+    ".kube",
+    ".docker",
+    ".azure",
+    ".config/gcloud",
+    ".config/gh",
+    ".terraform.d",
+    ".git/config",
+    ".git/credentials",
+];
+const DEFAULT_BLOCKED_EXTENSIONS: &[&str] = &[
+    ".env", ".pem", ".key", ".p12", ".pfx", ".jks", ".tfvars", ".tfstate", ".backup",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -342,8 +363,9 @@ impl AgentSandbox {
                     ));
                 }
                 let tree = ws.list_tree(max_depth.unwrap_or(4).min(8))?;
+                let filtered = filter_sensitive_tree(tree, |p| self.is_blocked_path(p));
                 self.record_audit("listFiles", AuditOutcome::Allowed, "tree");
-                to_completed(tree)
+                to_completed(filtered)
             }
             AgentToolRequest::SearchText {
                 query,
@@ -441,24 +463,53 @@ impl AgentSandbox {
                 staged,
             } => {
                 self.ensure_git_allowed("gitDiff")?;
-                let mut args = vec!["diff".to_string()];
-                if staged.unwrap_or(false) {
-                    args.push("--staged".to_string());
-                }
+                let is_staged = staged.unwrap_or(false);
                 if let Some(rel) = relative_path.as_deref().filter(|s| !s.trim().is_empty()) {
                     if self.is_blocked_path(rel) {
                         self.record_audit("gitDiff", AuditOutcome::Blocked, rel);
                         return Err(NorythError::PermissionDenied(rel.to_string()));
                     }
                     ws.resolve_existing(rel)?;
-                    args.push("--".to_string());
-                    args.push(rel.to_string());
+                    let mut args = vec!["diff"];
+                    if is_staged {
+                        args.push("--staged");
+                    }
+                    args.push("--");
+                    args.push(rel);
+                    let out = run_git(ws.root(), &args)?;
+                    self.record_audit("gitDiff", AuditOutcome::Allowed, "diff");
+                    return to_completed(out);
                 }
-                let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
-                let raw_diff = run_git(ws.root(), &arg_refs)?;
-                let filtered = filter_sensitive_git_diff(&raw_diff, |p| self.is_blocked_path(p));
+
+                // Enumerate changed paths with NUL delimiters (`-z`) so spaces or quoted
+                // filenames cannot bypass the sensitive-path filter.
+                let mut name_args = vec!["diff", "--name-only", "-z"];
+                if is_staged {
+                    name_args.push("--staged");
+                }
+                let raw_names = run_git_bytes(ws.root(), &name_args)?;
+                let (allowed_paths, redacted_notices) =
+                    partition_git_diff_paths(&raw_names, |p| self.is_blocked_path(p));
+
+                let mut output = redacted_notices.join("\n");
+                if !allowed_paths.is_empty() {
+                    let mut diff_args: Vec<&str> = vec!["diff"];
+                    if is_staged {
+                        diff_args.push("--staged");
+                    }
+                    diff_args.push("--");
+                    for p in &allowed_paths {
+                        diff_args.push(p.as_str());
+                    }
+                    let diff_text = run_git(ws.root(), &diff_args)?;
+                    if !output.is_empty() && !diff_text.is_empty() {
+                        output.push('\n');
+                    }
+                    output.push_str(&diff_text);
+                }
+
                 self.record_audit("gitDiff", AuditOutcome::Allowed, "diff");
-                to_completed(filtered)
+                to_completed(output)
             }
             AgentToolRequest::GitLog { limit } => {
                 self.ensure_git_allowed("gitLog")?;
@@ -832,15 +883,33 @@ fn kill_process_tree(pid: u32) {
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = Command::new("pkill")
-            .args(["-TERM", "-P", &pid.to_string()])
+        // Terminate the entire process group created via `process_group(0)` on spawn.
+        let pgid = format!("-{pid}");
+        let _ = Command::new("kill")
+            .args(["-KILL", &pgid])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
     }
 }
 
-fn run_git(cwd: &Path, args: &[&str]) -> NorythResult<String> {
+fn filter_sensitive_tree<F>(nodes: Vec<FileNode>, is_blocked: F) -> Vec<FileNode>
+where
+    F: Fn(&str) -> bool + Copy,
+{
+    nodes
+        .into_iter()
+        .filter(|n| !is_blocked(&n.path))
+        .map(|mut n| {
+            if let Some(children) = n.children.take() {
+                n.children = Some(filter_sensitive_tree(children, is_blocked));
+            }
+            n
+        })
+        .collect()
+}
+
+fn run_git_bytes(cwd: &Path, args: &[&str]) -> NorythResult<Vec<u8>> {
     let output = Command::new("git")
         .args(args)
         .current_dir(cwd)
@@ -856,41 +925,35 @@ fn run_git(cwd: &Path, args: &[&str]) -> NorythResult<String> {
         }));
     }
 
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    Ok(output.stdout)
+}
+
+fn run_git(cwd: &Path, args: &[&str]) -> NorythResult<String> {
+    let bytes = run_git_bytes(cwd, args)?;
+    let stdout = String::from_utf8_lossy(&bytes).to_string();
     Ok(stdout.chars().take(16_000).collect())
 }
 
-fn filter_sensitive_git_diff<F>(diff: &str, is_blocked: F) -> String
+fn partition_git_diff_paths<F>(raw_nul_paths: &[u8], is_blocked: F) -> (Vec<String>, Vec<String>)
 where
     F: Fn(&str) -> bool,
 {
-    if !diff.contains("diff --git ") {
-        return diff.to_string();
-    }
+    let mut allowed = Vec::new();
+    let mut redacted = Vec::new();
 
-    let mut output = String::with_capacity(diff.len());
-    let mut skip_section = false;
-
-    for line in diff.split_inclusive('\n') {
-        if let Some(rest) = line.strip_prefix("diff --git ") {
-            skip_section = false;
-            let mut parts = rest.split_whitespace();
-            if let (Some(a_path), Some(b_path)) = (parts.next(), parts.next()) {
-                let a_rel = a_path.strip_prefix("a/").unwrap_or(a_path);
-                let b_rel = b_path.strip_prefix("b/").unwrap_or(b_path);
-                if is_blocked(a_rel) || is_blocked(b_rel) {
-                    skip_section = true;
-                    output.push_str(&format!("[REDACTED sensitive diff for {b_rel}]\n"));
-                    continue;
-                }
-            }
+    for slice in raw_nul_paths.split(|&b| b == 0) {
+        if slice.is_empty() {
+            continue;
         }
-        if !skip_section {
-            output.push_str(line);
+        let path = String::from_utf8_lossy(slice).to_string();
+        if is_blocked(&path) {
+            redacted.push(format!("[REDACTED sensitive diff for {path}]"));
+        } else {
+            allowed.push(path);
         }
     }
 
-    output
+    (allowed, redacted)
 }
 
 fn execute_approved_shell(cwd: &Path, command: &str) -> NorythResult<CommandExecutionOutput> {
@@ -904,13 +967,17 @@ fn execute_approved_shell(cwd: &Path, command: &str) -> NorythResult<CommandExec
         .map_err(|e| NorythError::Terminal(format!("command execution failed: {e}")))?;
 
     #[cfg(not(target_os = "windows"))]
-    let mut child = Command::new("sh")
-        .args(["-c", command])
-        .current_dir(cwd)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| NorythError::Terminal(format!("command execution failed: {e}")))?;
+    let mut child = {
+        use std::os::unix::process::CommandExt;
+        let mut cmd = Command::new("sh");
+        cmd.args(["-c", command])
+            .current_dir(cwd)
+            .process_group(0)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        cmd.spawn()
+            .map_err(|e| NorythError::Terminal(format!("command execution failed: {e}")))?
+    };
 
     let mut stdout_pipe = child.stdout.take();
     let mut stderr_pipe = child.stderr.take();
@@ -1246,23 +1313,52 @@ mod tests {
     #[test]
     fn git_diff_redacts_sensitive_files() {
         let sandbox = AgentSandbox::default();
-        let sample_diff = "\
-diff --git a/.env.production b/.env.production
-index 1111111..2222222 100644
---- a/.env.production
-+++ b/.env.production
-@@ -1 +1 @@
-+SECRET_KEY=leaked_value
-diff --git a/src/lib.rs b/src/lib.rs
-index 3333333..4444444 100644
---- a/src/lib.rs
-+++ b/src/lib.rs
-@@ -1 +1 @@
-+pub fn ok() {}
-";
-        let filtered = filter_sensitive_git_diff(sample_diff, |p| sandbox.is_blocked_path(p));
-        assert!(!filtered.contains("leaked_value"));
-        assert!(filtered.contains("[REDACTED sensitive diff for .env.production]"));
-        assert!(filtered.contains("pub fn ok() {}"));
+        let raw_nul = b"dir with spaces/.env.production\0src/lib.rs\0.docker/config.json\0";
+        let (allowed, redacted) = partition_git_diff_paths(raw_nul, |p| sandbox.is_blocked_path(p));
+        assert_eq!(allowed, vec!["src/lib.rs"]);
+        assert_eq!(
+            redacted,
+            vec![
+                "[REDACTED sensitive diff for dir with spaces/.env.production]",
+                "[REDACTED sensitive diff for .docker/config.json]"
+            ]
+        );
+    }
+
+    #[test]
+    fn list_files_hides_sensitive_entries_and_expanded_patterns() {
+        let pair = make_temp_ws("list_secrets");
+        pair.ws.create_dir("dir with spaces").unwrap();
+        pair.ws.create_dir(".docker").unwrap();
+        pair.ws.create_dir("src").unwrap();
+        pair.ws.write_file(".envrc", "export SECRET=1\n").unwrap();
+        pair.ws
+            .write_file(".docker/config.json", "{\"auths\":{}}\n")
+            .unwrap();
+        pair.ws
+            .write_file("dir with spaces/credentials", "key=123\n")
+            .unwrap();
+        pair.ws.write_file("src/main.rs", "fn main() {}\n").unwrap();
+
+        assert!(is_sensitive_path(r"dir with spaces\CREDENTIALS"));
+        assert!(is_sensitive_path(
+            ".config/gcloud/application_default_credentials.json"
+        ));
+        assert!(is_sensitive_path("infra/prod.tfstate"));
+
+        let sandbox = AgentSandbox::default();
+        let res = sandbox
+            .execute_tool(&pair.ws, AgentToolRequest::ListFiles { max_depth: Some(4) })
+            .unwrap();
+        match res {
+            AgentToolExecutionResult::Completed { output } => {
+                let text = serde_json::to_string(&output).unwrap();
+                assert!(text.contains("main.rs"));
+                assert!(!text.contains(".envrc"));
+                assert!(!text.contains(".docker"));
+                assert!(!text.contains("credentials"));
+            }
+            _ => panic!("expected completed tree"),
+        }
     }
 }

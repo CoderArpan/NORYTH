@@ -259,11 +259,7 @@ impl WorkspaceFs {
         let abs = self.resolve_existing(relative)?;
         self.verify_no_escaping_symlinks(&rel)?;
 
-        let mut opts = OpenOptions::new();
-        opts.read(true);
-        apply_no_follow_flags(&mut opts);
-
-        let file = opts.open(&abs)?;
+        let file = open_relative_beneath_root(&self.root, &rel, OpenMode::ReadOnly)?;
         let metadata = file.metadata()?;
         if metadata.is_dir() {
             return Err(NorythError::InvalidPath(format!(
@@ -315,18 +311,14 @@ impl WorkspaceFs {
         }
 
         let rel = validate_relative_path(relative)?;
-        let abs = if self.root.join(&rel).exists() {
-            self.resolve_existing(relative)?
+        if self.root.join(&rel).exists() {
+            self.resolve_existing(relative)?;
         } else {
-            self.resolve_new(relative)?
-        };
+            self.resolve_new(relative)?;
+        }
         self.verify_no_escaping_symlinks(&rel)?;
 
-        let mut opts = OpenOptions::new();
-        opts.write(true).create(true).truncate(true);
-        apply_no_follow_flags(&mut opts);
-
-        let mut file: File = opts.open(&abs)?;
+        let mut file: File = open_relative_beneath_root(&self.root, &rel, OpenMode::WriteTruncate)?;
         if file.metadata()?.file_type().is_symlink() {
             return Err(NorythError::PathTraversal(relative.to_string()));
         }
@@ -340,16 +332,12 @@ impl WorkspaceFs {
         let abs = self.resolve_new(relative)?;
         self.verify_no_escaping_symlinks(&rel)?;
 
-        let mut opts = OpenOptions::new();
-        opts.write(true).create_new(true);
-        apply_no_follow_flags(&mut opts);
-
-        match opts.open(&abs) {
+        match open_relative_beneath_root(&self.root, &rel, OpenMode::CreateNew) {
             Ok(_) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            Err(NorythError::Io(e)) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                 return Err(NorythError::AlreadyExists(relative.to_string()));
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => return Err(e),
         }
 
         let name = abs
@@ -591,6 +579,102 @@ impl WorkspaceFs {
         }
 
         Ok(())
+    }
+}
+
+#[derive(Clone, Copy)]
+enum OpenMode {
+    ReadOnly,
+    WriteTruncate,
+    CreateNew,
+}
+
+/// Opens a workspace-relative path using handle-relative traversal (`openat` + `O_NOFOLLOW`
+/// per directory component on Unix; `FILE_FLAG_OPEN_REPARSE_POINT` on Windows) to mitigate
+/// parent-directory and leaf-component symlink TOCTOU races.
+fn open_relative_beneath_root(root: &Path, rel: &Path, mode: OpenMode) -> NorythResult<File> {
+    #[cfg(unix)]
+    {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::io::FromRawFd;
+
+        let components: Vec<&std::ffi::OsStr> = rel
+            .components()
+            .filter_map(|c| match c {
+                std::path::Component::Normal(s) => Some(s),
+                _ => None,
+            })
+            .collect();
+        if components.is_empty() {
+            return Err(NorythError::InvalidPath("empty relative path".to_string()));
+        }
+
+        let root_c = CString::new(root.as_os_str().as_bytes())
+            .map_err(|_| NorythError::InvalidPath("invalid root path".to_string()))?;
+        let mut dir_fd = unsafe {
+            libc::open(
+                root_c.as_ptr(),
+                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            )
+        };
+        if dir_fd < 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+
+        for dir_comp in &components[..components.len() - 1] {
+            let c_comp = CString::new(dir_comp.as_bytes())
+                .map_err(|_| NorythError::InvalidPath("invalid path component".to_string()))?;
+            let next_fd = unsafe {
+                libc::openat(
+                    dir_fd,
+                    c_comp.as_ptr(),
+                    libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+                )
+            };
+            unsafe { libc::close(dir_fd) };
+            if next_fd < 0 {
+                return Err(std::io::Error::last_os_error().into());
+            }
+            dir_fd = next_fd;
+        }
+
+        let leaf_c = CString::new(components[components.len() - 1].as_bytes())
+            .map_err(|_| NorythError::InvalidPath("invalid filename".to_string()))?;
+        let flags = match mode {
+            OpenMode::ReadOnly => libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            OpenMode::WriteTruncate => {
+                libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC | libc::O_NOFOLLOW | libc::O_CLOEXEC
+            }
+            OpenMode::CreateNew => {
+                libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC
+            }
+        };
+        let file_fd = unsafe { libc::openat(dir_fd, leaf_c.as_ptr(), flags, 0o666) };
+        unsafe { libc::close(dir_fd) };
+        if file_fd < 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        Ok(unsafe { File::from_raw_fd(file_fd) })
+    }
+
+    #[cfg(not(unix))]
+    {
+        let abs = root.join(rel);
+        let mut opts = OpenOptions::new();
+        match mode {
+            OpenMode::ReadOnly => {
+                opts.read(true);
+            }
+            OpenMode::WriteTruncate => {
+                opts.write(true).create(true).truncate(true);
+            }
+            OpenMode::CreateNew => {
+                opts.write(true).create_new(true);
+            }
+        }
+        apply_no_follow_flags(&mut opts);
+        Ok(opts.open(abs)?)
     }
 }
 
