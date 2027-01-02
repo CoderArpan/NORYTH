@@ -1,8 +1,35 @@
 import { useEffect, useMemo, useState } from "react";
-import { CaseSensitive, FileText, Loader2, Search } from "lucide-react";
+import { CaseSensitive, ChevronDown, ChevronRight, Loader2, Search, X } from "lucide-react";
 import type { SearchMatch, SearchResult } from "@noryth/shared-types";
+import { FileTypeIcon } from "../../components/NorythIcons";
 import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
+
+function HighlightedLine({
+  text,
+  query,
+  caseSensitive,
+}: {
+  text: string;
+  query: string;
+  caseSensitive: boolean;
+}) {
+  const q = query.trim();
+  if (!q) return <span className="truncate">{text}</span>;
+  const hay = caseSensitive ? text : text.toLowerCase();
+  const needle = caseSensitive ? q : q.toLowerCase();
+  const idx = hay.indexOf(needle);
+  if (idx === -1) return <span className="truncate">{text}</span>;
+  return (
+    <span className="truncate">
+      {text.slice(0, idx)}
+      <mark className="rounded-sm bg-[var(--noryth-accent-muted)] px-0.5 text-[var(--noryth-text-primary)]">
+        {text.slice(idx, idx + q.length)}
+      </mark>
+      {text.slice(idx + q.length)}
+    </span>
+  );
+}
 
 export function WorkspaceSearchPanel() {
   const { workspace, openFileAt } = useWorkbenchStore();
@@ -11,6 +38,7 @@ export function WorkspaceSearchPanel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SearchResult | null>(null);
+  const [collapsedFiles, setCollapsedFiles] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -30,6 +58,7 @@ export function WorkspaceSearchPanel() {
         .then((res) => {
           if (!cancelled) {
             setResult(res);
+            setCollapsedFiles({});
             setLoading(false);
           }
         })
@@ -74,7 +103,7 @@ export function WorkspaceSearchPanel() {
       ) : (
         <>
           <div className="space-y-2 border-b border-[var(--noryth-border-subtle)] p-2">
-            <div className="flex items-center gap-1 rounded-md border border-[var(--noryth-border-strong)] bg-[var(--noryth-bg-canvas)] px-2 py-1">
+            <div className="flex items-center gap-1 rounded-md border border-[var(--noryth-border-strong)] bg-[var(--noryth-bg-canvas)] px-2 py-1 focus-within:border-[var(--noryth-accent)]">
               <Search className="h-3.5 w-3.5 shrink-0 text-[var(--noryth-text-muted)]" />
               <input
                 autoFocus
@@ -83,6 +112,16 @@ export function WorkspaceSearchPanel() {
                 placeholder="Search in workspace (Ctrl+Shift+F)..."
                 className="w-full bg-transparent text-xs text-[var(--noryth-text-primary)] outline-none placeholder:text-[var(--noryth-text-muted)]"
               />
+              {query && (
+                <button
+                  type="button"
+                  title="Clear search"
+                  onClick={() => setQuery("")}
+                  className="rounded p-0.5 text-[var(--noryth-text-muted)] hover:text-[var(--noryth-text-primary)]"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
               <button
                 type="button"
                 title="Match Case"
@@ -118,32 +157,52 @@ export function WorkspaceSearchPanel() {
                 No matches found.
               </p>
             ) : (
-              Array.from(grouped.entries()).map(([path, items]) => (
-                <div key={path} className="mb-1">
-                  <div className="flex items-center justify-between px-3 py-1 text-[11px] font-medium text-[var(--noryth-text-primary)]">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <FileText className="h-3 w-3 shrink-0 text-[var(--noryth-accent)]" />
-                      <span className="truncate">{path}</span>
-                    </span>
-                    <span className="ml-2 rounded bg-[var(--noryth-bg-hover)] px-1.5 text-[10px] text-[var(--noryth-text-secondary)]">
-                      {items.length}
-                    </span>
-                  </div>
-                  {items.map((m, idx) => (
+              Array.from(grouped.entries()).map(([path, items]) => {
+                const collapsed = Boolean(collapsedFiles[path]);
+                const fileName = path.split("/").pop() ?? path;
+                return (
+                  <div key={path} className="mb-1">
                     <button
-                      key={`${m.path}:${m.line}:${m.column}:${idx}`}
                       type="button"
-                      onClick={() => void openFileAt(m.path, m.line, m.column)}
-                      className="flex w-full items-baseline gap-2 px-5 py-1 text-left font-mono text-[11px] text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
+                      onClick={() =>
+                        setCollapsedFiles((prev) => ({ ...prev, [path]: !prev[path] }))
+                      }
+                      className="flex w-full items-center justify-between px-2 py-1 text-left text-[11px] font-medium text-[var(--noryth-text-primary)] hover:bg-[var(--noryth-bg-hover)]"
                     >
-                      <span className="shrink-0 text-[10px] text-[var(--noryth-text-muted)]">
-                        {m.line}:
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {collapsed ? (
+                          <ChevronRight className="h-3 w-3 shrink-0 text-[var(--noryth-text-muted)]" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3 shrink-0 text-[var(--noryth-text-muted)]" />
+                        )}
+                        <FileTypeIcon name={fileName} className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{path}</span>
                       </span>
-                      <span className="truncate">{m.lineText}</span>
+                      <span className="ml-2 rounded bg-[var(--noryth-bg-hover)] px-1.5 text-[10px] text-[var(--noryth-text-secondary)]">
+                        {items.length}
+                      </span>
                     </button>
-                  ))}
-                </div>
-              ))
+                    {!collapsed &&
+                      items.map((m, idx) => (
+                        <button
+                          key={`${m.path}:${m.line}:${m.column}:${idx}`}
+                          type="button"
+                          onClick={() => void openFileAt(m.path, m.line, m.column)}
+                          className="flex w-full items-baseline gap-2 px-5 py-1 text-left font-mono text-[11px] text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
+                        >
+                          <span className="shrink-0 text-[10px] text-[var(--noryth-text-muted)]">
+                            {m.line}:
+                          </span>
+                          <HighlightedLine
+                            text={m.lineText}
+                            query={query}
+                            caseSensitive={caseSensitive}
+                          />
+                        </button>
+                      ))}
+                  </div>
+                );
+              })
             )}
           </div>
         </>

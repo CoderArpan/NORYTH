@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
+  CheckCircle2,
   Flame,
   KeyRound,
   Loader2,
@@ -9,6 +10,8 @@ import {
   Settings2,
   Shield,
   Sparkles,
+  Square,
+  Terminal,
   Trash2,
   Zap,
 } from "lucide-react";
@@ -24,6 +27,7 @@ import { Button } from "@noryth/design-system";
 import { formatIpcError, isTauriRuntime, norythApi } from "../../services/ipc";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
 import { AgentSandboxDrawer } from "./AgentSandboxDrawer";
+import { MarkdownMessage } from "./MarkdownMessage";
 
 type AssistantMode = "chat" | "agent" | "turbo";
 
@@ -57,6 +61,23 @@ const PROVIDERS: {
     defaultUrl: "https://api.anthropic.com/v1",
     defaultModel: "claude-sonnet-4-20250514",
   },
+  {
+    id: "antigravity",
+    label: "Antigravity (agy CLI)",
+    defaultUrl: "https://antigravity.google",
+    defaultModel: "gemini-helium-medium",
+  },
+];
+
+const ANTIGRAVITY_MODELS = [
+  { id: "gemini-helium-medium", label: "Gemini Helium (Medium)" },
+  { id: "gemini-helium-high", label: "Gemini Helium (High)" },
+  { id: "gemini-helium-xhigh", label: "Gemini Helium (XHigh)" },
+  { id: "gemini-helium-low", label: "Gemini Helium (Low)" },
+  { id: "gemini-4-hydrogen-medium", label: "Gemini Hydrogen (Medium)" },
+  { id: "gemini-4-hydrogen-high", label: "Gemini Hydrogen (High)" },
+  { id: "gemini-4-hydrogen-xhigh", label: "Gemini Hydrogen (XHigh)" },
+  { id: "gemini-4-hydrogen-low", label: "Gemini Hydrogen (Low)" },
 ];
 
 const MODE_DESCRIPTIONS: Record<AssistantMode, string> = {
@@ -151,13 +172,74 @@ export function AiAssistantPanel() {
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [includeRepoContext, setIncludeRepoContext] = useState(true);
   const [fastMode, setFastMode] = useState(true);
-  const [mode, setMode] = useState<AssistantMode>("agent");
-  const [turboAutoCommands, setTurboAutoCommands] = useState(false);
+  const [mode, setMode] = useState<AssistantMode>(() => {
+    try {
+      const saved = window.localStorage.getItem("noryth.ai.mode");
+      if (saved === "chat" || saved === "agent" || saved === "turbo") {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return "agent";
+  });
+  const [turboAutoCommands, setTurboAutoCommands] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("noryth.ai.turboAutoCommands") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("noryth.ai.mode", mode);
+    } catch {
+      // ignore storage errors
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("noryth.ai.turboAutoCommands", String(turboAutoCommands));
+    } catch {
+      // ignore storage errors
+    }
+  }, [turboAutoCommands]);
   const [sandboxTick, setSandboxTick] = useState(0);
 
   const [prompt, setPrompt] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [agentsInstructions, setAgentsInstructions] = useState<string | null>(null);
+  const [agentSteps, setAgentSteps] = useState<string[]>([]);
+  const cancelRef = useRef(false);
+
+  useEffect(() => {
+    if (!workspace || !isTauriRuntime()) {
+      setAgentsInstructions(null);
+      return;
+    }
+    let cancelled = false;
+    const loadRules = async () => {
+      for (const candidate of ["AGENTS.md", "CLAUDE.md"]) {
+        try {
+          const doc = await norythApi.readFile(candidate);
+          if (!cancelled && doc.content.trim()) {
+            setAgentsInstructions(doc.content.slice(0, 6000));
+            return;
+          }
+        } catch {
+          // File not present in workspace
+        }
+      }
+      if (!cancelled) setAgentsInstructions(null);
+    };
+    void loadRules();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace]);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -166,7 +248,12 @@ export function AiAssistantPanel() {
       .getAiStatus()
       .then((status) => {
         if (!cancelled) {
-          setConfig(status.config);
+          const normalizedConfig =
+            status.config.provider === "antigravity" &&
+            status.config.model.trim().toLowerCase() === "helium"
+              ? { ...status.config, model: "gemini-helium-medium" }
+              : status.config;
+          setConfig(normalizedConfig);
           setHasApiKey(status.hasApiKey);
         }
       })
@@ -259,6 +346,13 @@ export function AiAssistantPanel() {
       });
     }
 
+    if (agentsInstructions) {
+      sys.push({
+        role: "system",
+        content: `Workspace Agent Instructions (AGENTS.md):\n${agentsInstructions}`,
+      });
+    }
+
     if (includeRepoContext && activeTab) {
       sys.push({
         role: "system",
@@ -342,16 +436,27 @@ export function AiAssistantPanel() {
   };
 
   const runAgentLoop = async (workingHistory: AiMessage[]) => {
-    const maxSteps = mode === "chat" || !workspace ? 1 : 5;
+    cancelRef.current = false;
+    setAgentSteps([]);
+    const maxSteps = mode === "chat" || !workspace ? 1 : 6;
     for (let step = 0; step < maxSteps; step++) {
+      if (cancelRef.current) break;
       const payload = [...buildSystemMessages(), ...workingHistory];
       const reply = await streamSingleTurn(payload);
       workingHistory.push({ role: "assistant", content: reply });
 
-      if (mode === "chat" || !workspace) break;
+      if (cancelRef.current || mode === "chat" || !workspace) break;
 
       const toolReq = tryParseToolCall(reply);
       if (!toolReq) break;
+
+      const stepLabel =
+        "relativePath" in toolReq && toolReq.relativePath
+          ? `${toolReq.tool} (${toolReq.relativePath})`
+          : "command" in toolReq && toolReq.command
+            ? `${toolReq.tool}: ${toolReq.command}`
+            : toolReq.tool;
+      setAgentSteps((prev) => [...prev, stepLabel]);
 
       const res = await norythApi.agentExecuteTool(toolReq);
       setSandboxTick((t) => t + 1);
@@ -470,8 +575,20 @@ export function AiAssistantPanel() {
     <div className="noryth-fade-slide flex h-full flex-col select-none">
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-[var(--noryth-border-subtle)] px-3">
         <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--noryth-text-secondary)]">
-          <Sparkles className="h-3.5 w-3.5 text-[var(--noryth-accent)]" />
+          <img
+            src="/noryth-ai-logo.png"
+            alt="NORYTH AI"
+            className="h-4 w-4 shrink-0 object-contain"
+          />
           NORYTH AI
+          {agentsInstructions && (
+            <span
+              title="Workspace AGENTS.md instructions loaded"
+              className="rounded border border-[var(--noryth-border-subtle)] bg-[var(--noryth-accent-muted)] px-1 py-0.5 font-mono text-[9px] font-normal normal-case text-[var(--noryth-accent)]"
+            >
+              AGENTS.md
+            </span>
+          )}
         </span>
         <div className="flex items-center gap-1">
           <button
@@ -551,16 +668,28 @@ export function AiAssistantPanel() {
                 ))}
               </select>
             ) : (
-              <input
-                value={config.model}
-                onChange={(e) => setConfig({ ...config, model: e.target.value })}
-                onBlur={() => void persistConfig(config)}
-                className="w-full rounded-md border border-[var(--noryth-border-strong)] bg-[var(--noryth-bg-elevated)] px-2 py-1 font-mono text-xs text-[var(--noryth-text-primary)] outline-none"
-              />
+              <>
+                <input
+                  list={config.provider === "antigravity" ? "antigravity-models" : undefined}
+                  value={config.model}
+                  onChange={(e) => setConfig({ ...config, model: e.target.value })}
+                  onBlur={() => void persistConfig(config)}
+                  className="w-full rounded-md border border-[var(--noryth-border-strong)] bg-[var(--noryth-bg-elevated)] px-2 py-1 font-mono text-xs text-[var(--noryth-text-primary)] outline-none"
+                />
+                {config.provider === "antigravity" && (
+                  <datalist id="antigravity-models">
+                    {ANTIGRAVITY_MODELS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </datalist>
+                )}
+              </>
             )}
           </div>
 
-          {config.provider !== "ollama" && (
+          {config.provider !== "ollama" && config.provider !== "antigravity" && (
             <div className="space-y-1.5 border-t border-[var(--noryth-border-subtle)] pt-2">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1 text-[11px] text-[var(--noryth-text-muted)]">
@@ -623,30 +752,77 @@ export function AiAssistantPanel() {
           </div>
         ) : (
           aiMessages.map((msg, idx) => {
+            const parsedTool = msg.role === "assistant" ? tryParseToolCall(msg.content) : null;
+            if (parsedTool) {
+              const target =
+                "relativePath" in parsedTool && parsedTool.relativePath
+                  ? parsedTool.relativePath
+                  : "command" in parsedTool && parsedTool.command
+                    ? parsedTool.command
+                    : "query" in parsedTool && parsedTool.query
+                      ? parsedTool.query
+                      : "";
+              return (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[var(--noryth-border-subtle)] bg-[var(--noryth-bg-surface)] px-2.5 py-1.5 text-[11px]"
+                >
+                  <span className="flex min-w-0 items-center gap-1.5 font-mono text-[var(--noryth-text-primary)]">
+                    <Terminal className="h-3 w-3 shrink-0 text-[var(--noryth-accent)]" />
+                    <span className="font-semibold">{parsedTool.tool}</span>
+                    {target && (
+                      <span className="truncate text-[var(--noryth-text-muted)]">{target}</span>
+                    )}
+                  </span>
+                  <CheckCircle2 className="h-3 w-3 shrink-0 text-[var(--noryth-success)]" />
+                </div>
+              );
+            }
+
             const isToolOutput =
               msg.role === "assistant" &&
               (msg.content.startsWith("Command \"") ||
                 msg.content.startsWith("Action staged for your approval"));
-            return (
-              <div
-                key={idx}
-                className={`rounded-lg px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
-                  msg.role === "user"
-                    ? "ml-6 bg-[var(--noryth-accent-muted)] text-[var(--noryth-text-primary)]"
-                    : isToolOutput
-                      ? "border-l-2 border-[var(--noryth-warning)] bg-[var(--noryth-bg-elevated)] font-mono text-[11px] text-[var(--noryth-text-secondary)]"
-                      : "border border-[var(--noryth-border-subtle)] bg-[var(--noryth-bg-canvas)] text-[var(--noryth-text-secondary)]"
-                }`}
-              >
-                {msg.content}
-              </div>
-            );
+            if (msg.role === "user") {
+              return (
+                <div
+                  key={idx}
+                  className="ml-8 rounded-xl bg-[var(--noryth-bg-elevated)] px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap text-[var(--noryth-text-primary)]"
+                >
+                  {msg.content}
+                </div>
+              );
+            }
+
+            if (isToolOutput) {
+              return (
+                <div
+                  key={idx}
+                  className="whitespace-pre-wrap border-l-2 border-[var(--noryth-warning)] bg-[var(--noryth-bg-surface)] px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-[var(--noryth-text-secondary)]"
+                >
+                  {msg.content}
+                </div>
+              );
+            }
+
+            return <MarkdownMessage key={idx} content={msg.content} />;
           })
         )}
         {sending && (
-          <div className="flex items-center gap-2 text-xs text-[var(--noryth-text-muted)]">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            <span>{mode === "turbo" ? "Turbo running..." : "Thinking..."}</span>
+          <div className="space-y-1.5 rounded-lg border border-[var(--noryth-border-subtle)] bg-[var(--noryth-bg-surface)] p-2 text-xs text-[var(--noryth-text-muted)]">
+            <div className="flex items-center gap-2">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--noryth-accent)]" />
+              <span>{mode === "turbo" ? "Turbo agent working..." : "Thinking..."}</span>
+            </div>
+            {agentSteps.length > 0 && (
+              <div className="space-y-0.5 pl-5 font-mono text-[10px]">
+                {agentSteps.map((s, i) => (
+                  <div key={i} className="truncate text-[var(--noryth-text-secondary)]">
+                    ✓ {s}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -746,15 +922,28 @@ export function AiAssistantPanel() {
             }
             className="min-w-0 flex-1 resize-none rounded-md border border-[var(--noryth-border-strong)] bg-[var(--noryth-bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--noryth-text-primary)] outline-none placeholder:text-[var(--noryth-text-muted)]"
           />
-          <Button
-            size="md"
-            variant="primary"
-            disabled={sending || !prompt.trim()}
-            onClick={() => void handleSend()}
-            title="Send"
-          >
-            <Send className="h-3.5 w-3.5" />
-          </Button>
+          {sending ? (
+            <Button
+              size="md"
+              variant="danger"
+              onClick={() => {
+                cancelRef.current = true;
+              }}
+              title="Stop agent"
+            >
+              <Square className="h-3.5 w-3.5" />
+            </Button>
+          ) : (
+            <Button
+              size="md"
+              variant="primary"
+              disabled={!prompt.trim()}
+              onClick={() => void handleSend()}
+              title="Send"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       </div>
     </div>

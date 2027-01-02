@@ -1,4 +1,42 @@
-export type ThemeMode = "dark" | "light";
+export type ThemeMode =
+  | "dark"
+  | "midnight"
+  | "nord"
+  | "forest"
+  | "amber"
+  | "catppuccin"
+  | "rose"
+  | "dracula"
+  | "gruvbox"
+  | "solarized"
+  | "kanagawa"
+  | "everforest"
+  | "monokai"
+  | "zenburn"
+  | "vesper"
+  | "graphite"
+  | "tokyonight"
+  | "ayu"
+  | "palenight"
+  | "onedark"
+  | "githubdark"
+  | "nightowl"
+  | "cobalt"
+  | "moonlight"
+  | "oxocarbon"
+  | "poimandres"
+  | "horizon"
+  | "sonokai"
+  | "iceberg"
+  | "material"
+  | "kimbie"
+  | "copper"
+  | "light"
+  | "paper"
+  | "alabaster"
+  | "latte"
+  | "solarlight"
+  | "eink";
 
 export type LanguageId =
   | "rust"
@@ -10,6 +48,21 @@ export type LanguageId =
   | "go"
   | "cpp"
   | "java"
+  | "csharp"
+  | "kotlin"
+  | "scala"
+  | "dart"
+  | "objectivec"
+  | "swift"
+  | "ruby"
+  | "lua"
+  | "perl"
+  | "r"
+  | "haskell"
+  | "clojure"
+  | "erlang"
+  | "julia"
+  | "groovy"
   | "php"
   | "sql"
   | "json"
@@ -20,16 +73,43 @@ export type LanguageId =
   | "toml"
   | "yaml"
   | "shell"
+  | "powershell"
   | "dockerfile"
+  | "cmake"
+  | "protobuf"
+  | "properties"
+  | "diff"
+  | "nginx"
+  | "latex"
   | "plaintext";
+
+export type IconPackId =
+  | "noryth"
+  | "minimal"
+  | "symbols"
+  | "vivid"
+  | "pastel"
+  | "nordic"
+  | "amber"
+  | "blueprint"
+  | "terminal"
+  | "outline"
+  | "duotone"
+  | "brutalist"
+  | "pill"
+  | "eink"
+  | "ocean"
+  | "autumn";
 
 export interface EditorSettings {
   theme: ThemeMode;
+  iconPack: IconPackId;
   fontSize: number;
   tabSize: number;
   wordWrap: boolean;
   lineNumbers: boolean;
   insertSpaces: boolean;
+  autoSave: boolean;
 }
 
 export interface FileNode {
@@ -105,7 +185,7 @@ export interface EditorTab {
 
 export type BottomPanelTab = "terminal" | "problems" | "output";
 
-export type SidebarView = "explorer" | "search" | "ai" | "settings";
+export type SidebarView = "explorer" | "search" | "git" | "ai" | "settings";
 
 export interface CommandItem {
   id: string;
@@ -136,7 +216,12 @@ export interface SearchResult {
   truncated: boolean;
 }
 
-export type AiProviderKind = "ollama" | "openAiCompatible" | "anthropic" | "gemini";
+export type AiProviderKind =
+  | "ollama"
+  | "openAiCompatible"
+  | "anthropic"
+  | "gemini"
+  | "antigravity";
 
 export interface AiConfig {
   provider: AiProviderKind;

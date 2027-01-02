@@ -29,6 +29,1050 @@
   --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
 }
 
+[data-theme="midnight"] {
+  --noryth-bg-canvas: #0b0f17;
+  --noryth-bg-surface: rgba(15, 22, 34, 0.76);
+  --noryth-bg-elevated: rgba(22, 31, 48, 0.84);
+  --noryth-bg-hover: rgba(148, 163, 184, 0.08);
+  --noryth-bg-active: rgba(148, 163, 184, 0.14);
+
+  --noryth-border-subtle: rgba(148, 163, 184, 0.11);
+  --noryth-border-strong: rgba(148, 163, 184, 0.2);
+  --noryth-glass-specular: rgba(203, 213, 225, 0.14);
+
+  --noryth-text-primary: #e2e8f0;
+  --noryth-text-secondary: #94a3b8;
+  --noryth-text-muted: #64748b;
+
+  --noryth-accent: #cbd5e1;
+  --noryth-accent-foreground: #0b0f17;
+  --noryth-accent-muted: rgba(203, 213, 225, 0.12);
+  --noryth-accent-strong: #f8fafc;
+
+  --noryth-warning: #fbbf24;
+  --noryth-danger: #fb7185;
+  --noryth-success: #34d399;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="nord"] {
+  --noryth-bg-canvas: #242933;
+  --noryth-bg-surface: rgba(46, 52, 64, 0.78);
+  --noryth-bg-elevated: rgba(59, 66, 82, 0.86);
+  --noryth-bg-hover: rgba(216, 222, 233, 0.07);
+  --noryth-bg-active: rgba(216, 222, 233, 0.13);
+
+  --noryth-border-subtle: rgba(216, 222, 233, 0.1);
+  --noryth-border-strong: rgba(216, 222, 233, 0.19);
+  --noryth-glass-specular: rgba(236, 239, 244, 0.12);
+
+  --noryth-text-primary: #eceff4;
+  --noryth-text-secondary: #d8dee9;
+  --noryth-text-muted: #81a1c1;
+
+  --noryth-accent: #88c0d0;
+  --noryth-accent-foreground: #242933;
+  --noryth-accent-muted: rgba(136, 192, 208, 0.15);
+  --noryth-accent-strong: #8fbcbb;
+
+  --noryth-warning: #ebcb8b;
+  --noryth-danger: #bf616a;
+  --noryth-success: #a3be8c;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="forest"] {
+  --noryth-bg-canvas: #0a100d;
+  --noryth-bg-surface: rgba(15, 24, 19, 0.76);
+  --noryth-bg-elevated: rgba(22, 34, 27, 0.84);
+  --noryth-bg-hover: rgba(110, 231, 183, 0.07);
+  --noryth-bg-active: rgba(110, 231, 183, 0.13);
+
+  --noryth-border-subtle: rgba(167, 243, 208, 0.1);
+  --noryth-border-strong: rgba(167, 243, 208, 0.19);
+  --noryth-glass-specular: rgba(209, 250, 229, 0.12);
+
+  --noryth-text-primary: #ecfdf5;
+  --noryth-text-secondary: #a7f3d0;
+  --noryth-text-muted: #6ee7b7;
+
+  --noryth-accent: #6ee7b7;
+  --noryth-accent-foreground: #052e16;
+  --noryth-accent-muted: rgba(110, 231, 183, 0.14);
+  --noryth-accent-strong: #a7f3d0;
+
+  --noryth-warning: #fbbf24;
+  --noryth-danger: #fb7185;
+  --noryth-success: #34d399;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="amber"] {
+  --noryth-bg-canvas: #110e0b;
+  --noryth-bg-surface: rgba(25, 20, 15, 0.78);
+  --noryth-bg-elevated: rgba(35, 28, 21, 0.86);
+  --noryth-bg-hover: rgba(245, 158, 11, 0.08);
+  --noryth-bg-active: rgba(245, 158, 11, 0.15);
+
+  --noryth-border-subtle: rgba(253, 230, 138, 0.1);
+  --noryth-border-strong: rgba(253, 230, 138, 0.19);
+  --noryth-glass-specular: rgba(254, 243, 199, 0.12);
+
+  --noryth-text-primary: #fef3c7;
+  --noryth-text-secondary: #d6c5a3;
+  --noryth-text-muted: #9c8867;
+
+  --noryth-accent: #f59e0b;
+  --noryth-accent-foreground: #110e0b;
+  --noryth-accent-muted: rgba(245, 158, 11, 0.15);
+  --noryth-accent-strong: #fbbf24;
+
+  --noryth-warning: #fbbf24;
+  --noryth-danger: #fb7185;
+  --noryth-success: #34d399;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="catppuccin"] {
+  --noryth-bg-canvas: #1e1e2e;
+  --noryth-bg-surface: rgba(24, 24, 37, 0.82);
+  --noryth-bg-elevated: rgba(30, 30, 46, 0.9);
+  --noryth-bg-hover: rgba(205, 214, 244, 0.07);
+  --noryth-bg-active: rgba(203, 166, 247, 0.15);
+
+  --noryth-border-subtle: rgba(205, 214, 244, 0.1);
+  --noryth-border-strong: rgba(205, 214, 244, 0.18);
+  --noryth-glass-specular: rgba(205, 214, 244, 0.12);
+
+  --noryth-text-primary: #cdd6f4;
+  --noryth-text-secondary: #a6adc8;
+  --noryth-text-muted: #6c7086;
+
+  --noryth-accent: #cba6f7;
+  --noryth-accent-foreground: #11111b;
+  --noryth-accent-muted: rgba(203, 166, 247, 0.16);
+  --noryth-accent-strong: #f5c2e7;
+
+  --noryth-warning: #f9e2af;
+  --noryth-danger: #f38ba8;
+  --noryth-success: #a6e3a1;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="rose"] {
+  --noryth-bg-canvas: #191724;
+  --noryth-bg-surface: rgba(31, 29, 46, 0.82);
+  --noryth-bg-elevated: rgba(38, 35, 58, 0.9);
+  --noryth-bg-hover: rgba(224, 222, 244, 0.07);
+  --noryth-bg-active: rgba(235, 188, 186, 0.15);
+
+  --noryth-border-subtle: rgba(224, 222, 244, 0.1);
+  --noryth-border-strong: rgba(224, 222, 244, 0.18);
+  --noryth-glass-specular: rgba(235, 188, 186, 0.12);
+
+  --noryth-text-primary: #e0def4;
+  --noryth-text-secondary: #908caa;
+  --noryth-text-muted: #6e6a86;
+
+  --noryth-accent: #ebbcba;
+  --noryth-accent-foreground: #191724;
+  --noryth-accent-muted: rgba(235, 188, 186, 0.16);
+  --noryth-accent-strong: #f6c177;
+
+  --noryth-warning: #f6c177;
+  --noryth-danger: #eb6f92;
+  --noryth-success: #9ccfd8;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="dracula"] {
+  --noryth-bg-canvas: #1b1a23;
+  --noryth-bg-surface: rgba(33, 31, 44, 0.82);
+  --noryth-bg-elevated: rgba(42, 40, 56, 0.9);
+  --noryth-bg-hover: rgba(248, 248, 242, 0.06);
+  --noryth-bg-active: rgba(189, 147, 249, 0.15);
+
+  --noryth-border-subtle: rgba(248, 248, 242, 0.09);
+  --noryth-border-strong: rgba(248, 248, 242, 0.17);
+  --noryth-glass-specular: rgba(189, 147, 249, 0.12);
+
+  --noryth-text-primary: #f8f8f2;
+  --noryth-text-secondary: #bfbfcf;
+  --noryth-text-muted: #76748c;
+
+  --noryth-accent: #bd93f9;
+  --noryth-accent-foreground: #1b1a23;
+  --noryth-accent-muted: rgba(189, 147, 249, 0.16);
+  --noryth-accent-strong: #ff79c6;
+
+  --noryth-warning: #f1fa8c;
+  --noryth-danger: #ff5555;
+  --noryth-success: #50fa7b;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="paper"] {
+  --noryth-bg-canvas: #f5f1e8;
+  --noryth-bg-surface: rgba(240, 235, 224, 0.86);
+  --noryth-bg-elevated: rgba(248, 245, 238, 0.94);
+  --noryth-bg-hover: rgba(68, 64, 60, 0.06);
+  --noryth-bg-active: rgba(68, 64, 60, 0.12);
+
+  --noryth-border-subtle: rgba(68, 64, 60, 0.1);
+  --noryth-border-strong: rgba(68, 64, 60, 0.19);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.72);
+
+  --noryth-text-primary: #292524;
+  --noryth-text-secondary: #57534e;
+  --noryth-text-muted: #a8a29e;
+
+  --noryth-accent: #78350f;
+  --noryth-accent-foreground: #fafaf9;
+  --noryth-accent-muted: rgba(120, 53, 15, 0.1);
+  --noryth-accent-strong: #451a03;
+
+  --noryth-warning: #b45309;
+  --noryth-danger: #be123c;
+  --noryth-success: #047857;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="gruvbox"] {
+  --noryth-bg-canvas: #1d2021;
+  --noryth-bg-surface: rgba(40, 40, 40, 0.84);
+  --noryth-bg-elevated: rgba(50, 48, 47, 0.92);
+  --noryth-bg-hover: rgba(235, 219, 178, 0.07);
+  --noryth-bg-active: rgba(254, 128, 25, 0.16);
+
+  --noryth-border-subtle: rgba(235, 219, 178, 0.1);
+  --noryth-border-strong: rgba(235, 219, 178, 0.19);
+  --noryth-glass-specular: rgba(235, 219, 178, 0.1);
+
+  --noryth-text-primary: #ebdbb2;
+  --noryth-text-secondary: #d5c4a1;
+  --noryth-text-muted: #928374;
+
+  --noryth-accent: #fe8019;
+  --noryth-accent-foreground: #1d2021;
+  --noryth-accent-muted: rgba(254, 128, 25, 0.16);
+  --noryth-accent-strong: #fabd2f;
+
+  --noryth-warning: #fabd2f;
+  --noryth-danger: #fb4934;
+  --noryth-success: #b8bb26;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="solarized"] {
+  --noryth-bg-canvas: #002b36;
+  --noryth-bg-surface: rgba(7, 54, 66, 0.84);
+  --noryth-bg-elevated: rgba(11, 66, 80, 0.92);
+  --noryth-bg-hover: rgba(147, 161, 161, 0.09);
+  --noryth-bg-active: rgba(181, 137, 0, 0.16);
+
+  --noryth-border-subtle: rgba(147, 161, 161, 0.13);
+  --noryth-border-strong: rgba(147, 161, 161, 0.24);
+  --noryth-glass-specular: rgba(238, 232, 213, 0.1);
+
+  --noryth-text-primary: #eee8d5;
+  --noryth-text-secondary: #93a1a1;
+  --noryth-text-muted: #657b83;
+
+  --noryth-accent: #b58900;
+  --noryth-accent-foreground: #fdf6e3;
+  --noryth-accent-muted: rgba(181, 137, 0, 0.18);
+  --noryth-accent-strong: #cb4b16;
+
+  --noryth-warning: #b58900;
+  --noryth-danger: #dc322f;
+  --noryth-success: #859900;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="kanagawa"] {
+  --noryth-bg-canvas: #1f1f28;
+  --noryth-bg-surface: rgba(31, 31, 40, 0.84);
+  --noryth-bg-elevated: rgba(42, 42, 55, 0.92);
+  --noryth-bg-hover: rgba(220, 215, 186, 0.07);
+  --noryth-bg-active: rgba(220, 165, 97, 0.16);
+
+  --noryth-border-subtle: rgba(220, 215, 186, 0.1);
+  --noryth-border-strong: rgba(220, 215, 186, 0.18);
+  --noryth-glass-specular: rgba(220, 215, 186, 0.1);
+
+  --noryth-text-primary: #dcd7ba;
+  --noryth-text-secondary: #c8c093;
+  --noryth-text-muted: #727169;
+
+  --noryth-accent: #dca561;
+  --noryth-accent-foreground: #1f1f28;
+  --noryth-accent-muted: rgba(220, 165, 97, 0.16);
+  --noryth-accent-strong: #e6c384;
+
+  --noryth-warning: #ff9e3b;
+  --noryth-danger: #e82424;
+  --noryth-success: #98bb6c;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="everforest"] {
+  --noryth-bg-canvas: #272e33;
+  --noryth-bg-surface: rgba(46, 56, 60, 0.84);
+  --noryth-bg-elevated: rgba(55, 65, 69, 0.92);
+  --noryth-bg-hover: rgba(211, 198, 170, 0.07);
+  --noryth-bg-active: rgba(167, 192, 128, 0.16);
+
+  --noryth-border-subtle: rgba(211, 198, 170, 0.1);
+  --noryth-border-strong: rgba(211, 198, 170, 0.19);
+  --noryth-glass-specular: rgba(211, 198, 170, 0.1);
+
+  --noryth-text-primary: #d3c6aa;
+  --noryth-text-secondary: #9da9a0;
+  --noryth-text-muted: #7a8478;
+
+  --noryth-accent: #a7c080;
+  --noryth-accent-foreground: #272e33;
+  --noryth-accent-muted: rgba(167, 192, 128, 0.16);
+  --noryth-accent-strong: #dbbc7f;
+
+  --noryth-warning: #dbbc7f;
+  --noryth-danger: #e67e80;
+  --noryth-success: #a7c080;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="monokai"] {
+  --noryth-bg-canvas: #221f22;
+  --noryth-bg-surface: rgba(45, 42, 46, 0.84);
+  --noryth-bg-elevated: rgba(56, 53, 57, 0.92);
+  --noryth-bg-hover: rgba(252, 252, 250, 0.06);
+  --noryth-bg-active: rgba(255, 216, 102, 0.15);
+
+  --noryth-border-subtle: rgba(252, 252, 250, 0.09);
+  --noryth-border-strong: rgba(252, 252, 250, 0.17);
+  --noryth-glass-specular: rgba(252, 252, 250, 0.1);
+
+  --noryth-text-primary: #fcfcfa;
+  --noryth-text-secondary: #c1c0c0;
+  --noryth-text-muted: #727072;
+
+  --noryth-accent: #ffd866;
+  --noryth-accent-foreground: #221f22;
+  --noryth-accent-muted: rgba(255, 216, 102, 0.16);
+  --noryth-accent-strong: #fc9867;
+
+  --noryth-warning: #ffd866;
+  --noryth-danger: #ff6188;
+  --noryth-success: #a9dc76;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="zenburn"] {
+  --noryth-bg-canvas: #2f2f2f;
+  --noryth-bg-surface: rgba(56, 56, 56, 0.84);
+  --noryth-bg-elevated: rgba(66, 66, 66, 0.92);
+  --noryth-bg-hover: rgba(220, 220, 204, 0.07);
+  --noryth-bg-active: rgba(223, 175, 143, 0.16);
+
+  --noryth-border-subtle: rgba(220, 220, 204, 0.1);
+  --noryth-border-strong: rgba(220, 220, 204, 0.18);
+  --noryth-glass-specular: rgba(220, 220, 204, 0.1);
+
+  --noryth-text-primary: #dcdccc;
+  --noryth-text-secondary: #b8b8a8;
+  --noryth-text-muted: #7f8f7f;
+
+  --noryth-accent: #dfaf8f;
+  --noryth-accent-foreground: #2f2f2f;
+  --noryth-accent-muted: rgba(223, 175, 143, 0.16);
+  --noryth-accent-strong: #f0dfaf;
+
+  --noryth-warning: #f0dfaf;
+  --noryth-danger: #cc9393;
+  --noryth-success: #7f9f7f;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="vesper"] {
+  --noryth-bg-canvas: #101010;
+  --noryth-bg-surface: rgba(22, 22, 22, 0.84);
+  --noryth-bg-elevated: rgba(30, 30, 30, 0.92);
+  --noryth-bg-hover: rgba(255, 255, 255, 0.06);
+  --noryth-bg-active: rgba(255, 199, 153, 0.15);
+
+  --noryth-border-subtle: rgba(255, 255, 255, 0.08);
+  --noryth-border-strong: rgba(255, 255, 255, 0.15);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.1);
+
+  --noryth-text-primary: #e6e6e6;
+  --noryth-text-secondary: #a0a0a0;
+  --noryth-text-muted: #666666;
+
+  --noryth-accent: #ffc799;
+  --noryth-accent-foreground: #101010;
+  --noryth-accent-muted: rgba(255, 199, 153, 0.16);
+  --noryth-accent-strong: #99ffe4;
+
+  --noryth-warning: #ffc799;
+  --noryth-danger: #ff8080;
+  --noryth-success: #99ffe4;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="graphite"] {
+  --noryth-bg-canvas: #161616;
+  --noryth-bg-surface: rgba(28, 28, 28, 0.86);
+  --noryth-bg-elevated: rgba(38, 38, 38, 0.94);
+  --noryth-bg-hover: rgba(244, 244, 244, 0.06);
+  --noryth-bg-active: rgba(255, 92, 0, 0.16);
+
+  --noryth-border-subtle: rgba(244, 244, 244, 0.09);
+  --noryth-border-strong: rgba(244, 244, 244, 0.18);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.09);
+
+  --noryth-text-primary: #f4f4f4;
+  --noryth-text-secondary: #b0b0b0;
+  --noryth-text-muted: #707070;
+
+  --noryth-accent: #ff5c00;
+  --noryth-accent-foreground: #ffffff;
+  --noryth-accent-muted: rgba(255, 92, 0, 0.16);
+  --noryth-accent-strong: #ff7a33;
+
+  --noryth-warning: #f59e0b;
+  --noryth-danger: #ef4444;
+  --noryth-success: #22c55e;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="alabaster"] {
+  --noryth-bg-canvas: #f7f7f7;
+  --noryth-bg-surface: rgba(240, 240, 240, 0.88);
+  --noryth-bg-elevated: rgba(255, 255, 255, 0.94);
+  --noryth-bg-hover: rgba(17, 17, 17, 0.05);
+  --noryth-bg-active: rgba(50, 92, 192, 0.1);
+
+  --noryth-border-subtle: rgba(17, 17, 17, 0.09);
+  --noryth-border-strong: rgba(17, 17, 17, 0.17);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.8);
+
+  --noryth-text-primary: #111111;
+  --noryth-text-secondary: #525252;
+  --noryth-text-muted: #8c8c8c;
+
+  --noryth-accent: #325cc0;
+  --noryth-accent-foreground: #ffffff;
+  --noryth-accent-muted: rgba(50, 92, 192, 0.1);
+  --noryth-accent-strong: #1e3a8a;
+
+  --noryth-warning: #cb9000;
+  --noryth-danger: #aa3731;
+  --noryth-success: #448c27;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="latte"] {
+  --noryth-bg-canvas: #eff1f5;
+  --noryth-bg-surface: rgba(230, 233, 239, 0.88);
+  --noryth-bg-elevated: rgba(246, 247, 250, 0.94);
+  --noryth-bg-hover: rgba(76, 79, 105, 0.06);
+  --noryth-bg-active: rgba(254, 100, 11, 0.12);
+
+  --noryth-border-subtle: rgba(76, 79, 105, 0.1);
+  --noryth-border-strong: rgba(76, 79, 105, 0.18);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.78);
+
+  --noryth-text-primary: #4c4f69;
+  --noryth-text-secondary: #6c6f85;
+  --noryth-text-muted: #9ca0b0;
+
+  --noryth-accent: #fe640b;
+  --noryth-accent-foreground: #ffffff;
+  --noryth-accent-muted: rgba(254, 100, 11, 0.12);
+  --noryth-accent-strong: #d20f39;
+
+  --noryth-warning: #df8e1d;
+  --noryth-danger: #d20f39;
+  --noryth-success: #40a02b;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="solarlight"] {
+  --noryth-bg-canvas: #fdf6e3;
+  --noryth-bg-surface: rgba(238, 232, 213, 0.88);
+  --noryth-bg-elevated: rgba(253, 246, 227, 0.96);
+  --noryth-bg-hover: rgba(88, 110, 117, 0.07);
+  --noryth-bg-active: rgba(203, 75, 22, 0.12);
+
+  --noryth-border-subtle: rgba(88, 110, 117, 0.13);
+  --noryth-border-strong: rgba(88, 110, 117, 0.23);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.72);
+
+  --noryth-text-primary: #073642;
+  --noryth-text-secondary: #586e75;
+  --noryth-text-muted: #93a1a1;
+
+  --noryth-accent: #cb4b16;
+  --noryth-accent-foreground: #fdf6e3;
+  --noryth-accent-muted: rgba(203, 75, 22, 0.12);
+  --noryth-accent-strong: #b58900;
+
+  --noryth-warning: #b58900;
+  --noryth-danger: #dc322f;
+  --noryth-success: #859900;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="eink"] {
+  --noryth-bg-canvas: #f4f3ef;
+  --noryth-bg-surface: rgba(235, 233, 227, 0.9);
+  --noryth-bg-elevated: rgba(249, 248, 245, 0.96);
+  --noryth-bg-hover: rgba(23, 23, 23, 0.06);
+  --noryth-bg-active: rgba(23, 23, 23, 0.11);
+
+  --noryth-border-subtle: rgba(23, 23, 23, 0.12);
+  --noryth-border-strong: rgba(23, 23, 23, 0.22);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.65);
+
+  --noryth-text-primary: #171717;
+  --noryth-text-secondary: #404040;
+  --noryth-text-muted: #737373;
+
+  --noryth-accent: #171717;
+  --noryth-accent-foreground: #f4f3ef;
+  --noryth-accent-muted: rgba(23, 23, 23, 0.09);
+  --noryth-accent-strong: #000000;
+
+  --noryth-warning: #78350f;
+  --noryth-danger: #991b1b;
+  --noryth-success: #166534;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="tokyonight"] {
+  --noryth-bg-canvas: #1a1b26;
+  --noryth-bg-surface: rgba(31, 35, 53, 0.84);
+  --noryth-bg-elevated: rgba(36, 40, 59, 0.92);
+  --noryth-bg-hover: rgba(192, 202, 245, 0.07);
+  --noryth-bg-active: rgba(122, 162, 247, 0.16);
+
+  --noryth-border-subtle: rgba(192, 202, 245, 0.09);
+  --noryth-border-strong: rgba(192, 202, 245, 0.18);
+  --noryth-glass-specular: rgba(192, 202, 245, 0.11);
+
+  --noryth-text-primary: #c0caf5;
+  --noryth-text-secondary: #a9b1d6;
+  --noryth-text-muted: #565f89;
+
+  --noryth-accent: #7aa2f7;
+  --noryth-accent-foreground: #1a1b26;
+  --noryth-accent-muted: rgba(122, 162, 247, 0.16);
+  --noryth-accent-strong: #bb9af7;
+
+  --noryth-warning: #e0af68;
+  --noryth-danger: #f7768e;
+  --noryth-success: #9ece6a;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="ayu"] {
+  --noryth-bg-canvas: #1f2430;
+  --noryth-bg-surface: rgba(36, 41, 54, 0.84);
+  --noryth-bg-elevated: rgba(44, 50, 66, 0.92);
+  --noryth-bg-hover: rgba(203, 204, 198, 0.07);
+  --noryth-bg-active: rgba(255, 204, 102, 0.15);
+
+  --noryth-border-subtle: rgba(203, 204, 198, 0.09);
+  --noryth-border-strong: rgba(203, 204, 198, 0.18);
+  --noryth-glass-specular: rgba(203, 204, 198, 0.1);
+
+  --noryth-text-primary: #cbccc6;
+  --noryth-text-secondary: #9aa0a6;
+  --noryth-text-muted: #5c6773;
+
+  --noryth-accent: #ffcc66;
+  --noryth-accent-foreground: #1f2430;
+  --noryth-accent-muted: rgba(255, 204, 102, 0.15);
+  --noryth-accent-strong: #ffd580;
+
+  --noryth-warning: #ffcc66;
+  --noryth-danger: #f28779;
+  --noryth-success: #bae67e;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="palenight"] {
+  --noryth-bg-canvas: #292d3e;
+  --noryth-bg-surface: rgba(46, 51, 70, 0.84);
+  --noryth-bg-elevated: rgba(54, 60, 82, 0.92);
+  --noryth-bg-hover: rgba(166, 172, 205, 0.08);
+  --noryth-bg-active: rgba(199, 146, 234, 0.16);
+
+  --noryth-border-subtle: rgba(166, 172, 205, 0.1);
+  --noryth-border-strong: rgba(166, 172, 205, 0.19);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.1);
+
+  --noryth-text-primary: #eeffff;
+  --noryth-text-secondary: #a6accd;
+  --noryth-text-muted: #676e95;
+
+  --noryth-accent: #c792ea;
+  --noryth-accent-foreground: #292d3e;
+  --noryth-accent-muted: rgba(199, 146, 234, 0.16);
+  --noryth-accent-strong: #82aaff;
+
+  --noryth-warning: #ffcb6b;
+  --noryth-danger: #f07178;
+  --noryth-success: #c3e88d;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="onedark"] {
+  --noryth-bg-canvas: #282c34;
+  --noryth-bg-surface: rgba(33, 37, 43, 0.86);
+  --noryth-bg-elevated: rgba(44, 49, 58, 0.94);
+  --noryth-bg-hover: rgba(171, 178, 191, 0.08);
+  --noryth-bg-active: rgba(97, 175, 239, 0.16);
+
+  --noryth-border-subtle: rgba(171, 178, 191, 0.1);
+  --noryth-border-strong: rgba(171, 178, 191, 0.19);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.09);
+
+  --noryth-text-primary: #abb2bf;
+  --noryth-text-secondary: #9da5b4;
+  --noryth-text-muted: #5c6370;
+
+  --noryth-accent: #61afef;
+  --noryth-accent-foreground: #21252b;
+  --noryth-accent-muted: rgba(97, 175, 239, 0.16);
+  --noryth-accent-strong: #c678dd;
+
+  --noryth-warning: #e5c07b;
+  --noryth-danger: #e06c75;
+  --noryth-success: #98c379;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="githubdark"] {
+  --noryth-bg-canvas: #0d1117;
+  --noryth-bg-surface: rgba(22, 27, 34, 0.86);
+  --noryth-bg-elevated: rgba(33, 38, 45, 0.94);
+  --noryth-bg-hover: rgba(230, 237, 243, 0.06);
+  --noryth-bg-active: rgba(88, 166, 255, 0.15);
+
+  --noryth-border-subtle: rgba(240, 246, 252, 0.1);
+  --noryth-border-strong: rgba(240, 246, 252, 0.18);
+  --noryth-glass-specular: rgba(240, 246, 252, 0.09);
+
+  --noryth-text-primary: #e6edf3;
+  --noryth-text-secondary: #8b949e;
+  --noryth-text-muted: #6e7681;
+
+  --noryth-accent: #58a6ff;
+  --noryth-accent-foreground: #0d1117;
+  --noryth-accent-muted: rgba(88, 166, 255, 0.15);
+  --noryth-accent-strong: #79c0ff;
+
+  --noryth-warning: #d29922;
+  --noryth-danger: #f85149;
+  --noryth-success: #3fb950;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="nightowl"] {
+  --noryth-bg-canvas: #011627;
+  --noryth-bg-surface: rgba(11, 37, 58, 0.84);
+  --noryth-bg-elevated: rgba(16, 48, 74, 0.92);
+  --noryth-bg-hover: rgba(214, 222, 235, 0.07);
+  --noryth-bg-active: rgba(130, 170, 255, 0.16);
+
+  --noryth-border-subtle: rgba(127, 219, 202, 0.12);
+  --noryth-border-strong: rgba(127, 219, 202, 0.22);
+  --noryth-glass-specular: rgba(214, 222, 235, 0.1);
+
+  --noryth-text-primary: #d6deeb;
+  --noryth-text-secondary: #89a4bb;
+  --noryth-text-muted: #5f7e97;
+
+  --noryth-accent: #82aaff;
+  --noryth-accent-foreground: #011627;
+  --noryth-accent-muted: rgba(130, 170, 255, 0.16);
+  --noryth-accent-strong: #c792ea;
+
+  --noryth-warning: #ecc48d;
+  --noryth-danger: #ef5350;
+  --noryth-success: #addb67;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="cobalt"] {
+  --noryth-bg-canvas: #193549;
+  --noryth-bg-surface: rgba(18, 39, 56, 0.86);
+  --noryth-bg-elevated: rgba(25, 53, 73, 0.94);
+  --noryth-bg-hover: rgba(255, 255, 255, 0.07);
+  --noryth-bg-active: rgba(255, 198, 0, 0.16);
+
+  --noryth-border-subtle: rgba(255, 255, 255, 0.11);
+  --noryth-border-strong: rgba(255, 255, 255, 0.2);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.12);
+
+  --noryth-text-primary: #ffffff;
+  --noryth-text-secondary: #bbdaff;
+  --noryth-text-muted: #729db8;
+
+  --noryth-accent: #ffc600;
+  --noryth-accent-foreground: #122738;
+  --noryth-accent-muted: rgba(255, 198, 0, 0.16);
+  --noryth-accent-strong: #ff9d00;
+
+  --noryth-warning: #ffc600;
+  --noryth-danger: #ff628c;
+  --noryth-success: #3ad900;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="moonlight"] {
+  --noryth-bg-canvas: #1e2030;
+  --noryth-bg-surface: rgba(34, 36, 54, 0.84);
+  --noryth-bg-elevated: rgba(47, 51, 77, 0.92);
+  --noryth-bg-hover: rgba(200, 211, 245, 0.07);
+  --noryth-bg-active: rgba(130, 170, 255, 0.16);
+
+  --noryth-border-subtle: rgba(200, 211, 245, 0.1);
+  --noryth-border-strong: rgba(200, 211, 245, 0.19);
+  --noryth-glass-specular: rgba(200, 211, 245, 0.12);
+
+  --noryth-text-primary: #c8d3f5;
+  --noryth-text-secondary: #a9b8e8;
+  --noryth-text-muted: #636da6;
+
+  --noryth-accent: #82aaff;
+  --noryth-accent-foreground: #1e2030;
+  --noryth-accent-muted: rgba(130, 170, 255, 0.16);
+  --noryth-accent-strong: #c099ff;
+
+  --noryth-warning: #ffc777;
+  --noryth-danger: #ff757f;
+  --noryth-success: #c3e88d;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="oxocarbon"] {
+  --noryth-bg-canvas: #161616;
+  --noryth-bg-surface: rgba(28, 28, 28, 0.86);
+  --noryth-bg-elevated: rgba(38, 38, 38, 0.94);
+  --noryth-bg-hover: rgba(242, 244, 248, 0.06);
+  --noryth-bg-active: rgba(190, 149, 255, 0.16);
+
+  --noryth-border-subtle: rgba(242, 244, 248, 0.09);
+  --noryth-border-strong: rgba(242, 244, 248, 0.17);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.09);
+
+  --noryth-text-primary: #f2f4f8;
+  --noryth-text-secondary: #dde1e6;
+  --noryth-text-muted: #6f6f6f;
+
+  --noryth-accent: #be95ff;
+  --noryth-accent-foreground: #161616;
+  --noryth-accent-muted: rgba(190, 149, 255, 0.16);
+  --noryth-accent-strong: #ff7eb6;
+
+  --noryth-warning: #f1c21b;
+  --noryth-danger: #ee5396;
+  --noryth-success: #42be65;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="poimandres"] {
+  --noryth-bg-canvas: #1b1e28;
+  --noryth-bg-surface: rgba(37, 43, 55, 0.84);
+  --noryth-bg-elevated: rgba(48, 55, 70, 0.92);
+  --noryth-bg-hover: rgba(166, 172, 205, 0.07);
+  --noryth-bg-active: rgba(93, 228, 199, 0.15);
+
+  --noryth-border-subtle: rgba(166, 172, 205, 0.09);
+  --noryth-border-strong: rgba(166, 172, 205, 0.18);
+  --noryth-glass-specular: rgba(228, 240, 251, 0.1);
+
+  --noryth-text-primary: #e4f0fb;
+  --noryth-text-secondary: #a6accd;
+  --noryth-text-muted: #767c9d;
+
+  --noryth-accent: #5de4c7;
+  --noryth-accent-foreground: #1b1e28;
+  --noryth-accent-muted: rgba(93, 228, 199, 0.15);
+  --noryth-accent-strong: #add7ff;
+
+  --noryth-warning: #fffac2;
+  --noryth-danger: #d0679d;
+  --noryth-success: #5de4c7;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="horizon"] {
+  --noryth-bg-canvas: #1c1e26;
+  --noryth-bg-surface: rgba(35, 37, 48, 0.84);
+  --noryth-bg-elevated: rgba(46, 48, 62, 0.92);
+  --noryth-bg-hover: rgba(213, 216, 218, 0.07);
+  --noryth-bg-active: rgba(233, 86, 120, 0.16);
+
+  --noryth-border-subtle: rgba(213, 216, 218, 0.09);
+  --noryth-border-strong: rgba(213, 216, 218, 0.18);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.09);
+
+  --noryth-text-primary: #d5d8da;
+  --noryth-text-secondary: #a8abb0;
+  --noryth-text-muted: #6c6f93;
+
+  --noryth-accent: #e95678;
+  --noryth-accent-foreground: #ffffff;
+  --noryth-accent-muted: rgba(233, 86, 120, 0.16);
+  --noryth-accent-strong: #fab795;
+
+  --noryth-warning: #fab795;
+  --noryth-danger: #e95678;
+  --noryth-success: #29d398;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="sonokai"] {
+  --noryth-bg-canvas: #2c2e34;
+  --noryth-bg-surface: rgba(51, 53, 63, 0.86);
+  --noryth-bg-elevated: rgba(59, 62, 74, 0.94);
+  --noryth-bg-hover: rgba(226, 226, 227, 0.07);
+  --noryth-bg-active: rgba(248, 94, 132, 0.16);
+
+  --noryth-border-subtle: rgba(226, 226, 227, 0.1);
+  --noryth-border-strong: rgba(226, 226, 227, 0.19);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.09);
+
+  --noryth-text-primary: #e2e2e3;
+  --noryth-text-secondary: #b6b7bc;
+  --noryth-text-muted: #7f8490;
+
+  --noryth-accent: #f85e84;
+  --noryth-accent-foreground: #ffffff;
+  --noryth-accent-muted: rgba(248, 94, 132, 0.16);
+  --noryth-accent-strong: #e7c664;
+
+  --noryth-warning: #e7c664;
+  --noryth-danger: #fc5d7c;
+  --noryth-success: #9ed072;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="iceberg"] {
+  --noryth-bg-canvas: #161821;
+  --noryth-bg-surface: rgba(30, 33, 50, 0.84);
+  --noryth-bg-elevated: rgba(37, 41, 61, 0.92);
+  --noryth-bg-hover: rgba(198, 200, 209, 0.07);
+  --noryth-bg-active: rgba(132, 160, 198, 0.16);
+
+  --noryth-border-subtle: rgba(198, 200, 209, 0.09);
+  --noryth-border-strong: rgba(198, 200, 209, 0.18);
+  --noryth-glass-specular: rgba(198, 200, 209, 0.1);
+
+  --noryth-text-primary: #c6c8d1;
+  --noryth-text-secondary: #9a9ca8;
+  --noryth-text-muted: #6b7089;
+
+  --noryth-accent: #84a0c6;
+  --noryth-accent-foreground: #161821;
+  --noryth-accent-muted: rgba(132, 160, 198, 0.16);
+  --noryth-accent-strong: #89b8c2;
+
+  --noryth-warning: #e2a478;
+  --noryth-danger: #e27878;
+  --noryth-success: #b4be82;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="material"] {
+  --noryth-bg-canvas: #0f111a;
+  --noryth-bg-surface: rgba(25, 28, 40, 0.84);
+  --noryth-bg-elevated: rgba(31, 34, 51, 0.92);
+  --noryth-bg-hover: rgba(143, 147, 162, 0.08);
+  --noryth-bg-active: rgba(130, 170, 255, 0.16);
+
+  --noryth-border-subtle: rgba(143, 147, 162, 0.1);
+  --noryth-border-strong: rgba(143, 147, 162, 0.19);
+  --noryth-glass-specular: rgba(255, 255, 255, 0.09);
+
+  --noryth-text-primary: #a6accd;
+  --noryth-text-secondary: #8f93a2;
+  --noryth-text-muted: #525975;
+
+  --noryth-accent: #82aaff;
+  --noryth-accent-foreground: #0f111a;
+  --noryth-accent-muted: rgba(130, 170, 255, 0.16);
+  --noryth-accent-strong: #c792ea;
+
+  --noryth-warning: #ffcb6b;
+  --noryth-danger: #f07178;
+  --noryth-success: #c3e88d;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="kimbie"] {
+  --noryth-bg-canvas: #221a0f;
+  --noryth-bg-surface: rgba(45, 34, 20, 0.86);
+  --noryth-bg-elevated: rgba(54, 41, 24, 0.94);
+  --noryth-bg-hover: rgba(211, 175, 134, 0.08);
+  --noryth-bg-active: rgba(247, 154, 50, 0.16);
+
+  --noryth-border-subtle: rgba(211, 175, 134, 0.11);
+  --noryth-border-strong: rgba(211, 175, 134, 0.21);
+  --noryth-glass-specular: rgba(211, 175, 134, 0.1);
+
+  --noryth-text-primary: #d3af86;
+  --noryth-text-secondary: #b5946d;
+  --noryth-text-muted: #84613d;
+
+  --noryth-accent: #f79a32;
+  --noryth-accent-foreground: #221a0f;
+  --noryth-accent-muted: rgba(247, 154, 50, 0.16);
+  --noryth-accent-strong: #f06431;
+
+  --noryth-warning: #f79a32;
+  --noryth-danger: #dc3958;
+  --noryth-success: #889b4a;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
+[data-theme="copper"] {
+  --noryth-bg-canvas: #181512;
+  --noryth-bg-surface: rgba(31, 27, 23, 0.86);
+  --noryth-bg-elevated: rgba(41, 35, 30, 0.94);
+  --noryth-bg-hover: rgba(237, 229, 220, 0.06);
+  --noryth-bg-active: rgba(217, 119, 87, 0.16);
+
+  --noryth-border-subtle: rgba(237, 229, 220, 0.09);
+  --noryth-border-strong: rgba(237, 229, 220, 0.18);
+  --noryth-glass-specular: rgba(237, 229, 220, 0.1);
+
+  --noryth-text-primary: #ede5dc;
+  --noryth-text-secondary: #bfb4a8;
+  --noryth-text-muted: #7d7267;
+
+  --noryth-accent: #d97757;
+  --noryth-accent-foreground: #181512;
+  --noryth-accent-muted: rgba(217, 119, 87, 0.16);
+  --noryth-accent-strong: #e89b7e;
+
+  --noryth-warning: #e6b450;
+  --noryth-danger: #e06c75;
+  --noryth-success: #8ab886;
+
+  --noryth-ease-liquid: cubic-bezier(0.22, 1, 0.36, 1);
+  --noryth-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --noryth-font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace;
+}
+
 [data-theme="light"] {
   --noryth-bg-canvas: #eceef2;
   --noryth-bg-surface: rgba(241, 243, 247, 0.84);

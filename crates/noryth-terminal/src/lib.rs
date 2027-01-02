@@ -113,6 +113,20 @@ fn command_exists(name: &str) -> bool {
         .unwrap_or(false)
 }
 
+fn strip_windows_verbatim_prefix(path: &Path) -> std::path::PathBuf {
+    #[cfg(windows)]
+    {
+        let s = path.to_string_lossy();
+        if let Some(rest) = s.strip_prefix(r"\\?\") {
+            let bytes = rest.as_bytes();
+            if bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+                return std::path::PathBuf::from(rest);
+            }
+        }
+    }
+    path.to_path_buf()
+}
+
 fn resolve_shell_program(shell_id: Option<&str>) -> NorythResult<ShellProfile> {
     let available = list_available_shells();
     if let Some(requested) = shell_id {
@@ -128,16 +142,30 @@ fn resolve_shell_program(shell_id: Option<&str>) -> NorythResult<ShellProfile> {
     }
 }
 
+struct PendingSpawnGuard {
+    pending: Arc<Mutex<usize>>,
+}
+
+impl Drop for PendingSpawnGuard {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.pending.lock() {
+            *guard = guard.saturating_sub(1);
+        }
+    }
+}
+
 /// Manages active PTY terminal sessions backed by `portable-pty`.
 #[derive(Default)]
 pub struct TerminalManager {
     sessions: Arc<Mutex<HashMap<String, PtySession>>>,
+    pending_spawns: Arc<Mutex<usize>>,
 }
 
 impl TerminalManager {
     pub fn new() -> Self {
         Self {
             sessions: Arc::new(Mutex::new(HashMap::new())),
+            pending_spawns: Arc::new(Mutex::new(0)),
         }
     }
 
@@ -162,11 +190,27 @@ impl TerminalManager {
             )));
         }
 
-        if self.active_session_count() >= MAX_TERMINAL_SESSIONS {
-            return Err(NorythError::PermissionDenied(format!(
-                "maximum concurrent terminal sessions ({MAX_TERMINAL_SESSIONS}) reached"
-            )));
+        // Atomically reserve a session slot before spawning the PTY so concurrent callers
+        // cannot race past `MAX_TERMINAL_SESSIONS`.
+        {
+            let sessions_guard = self
+                .sessions
+                .lock()
+                .map_err(|_| NorythError::Terminal("session lock poisoned".to_string()))?;
+            let mut pending_guard = self
+                .pending_spawns
+                .lock()
+                .map_err(|_| NorythError::Terminal("pending spawn lock poisoned".to_string()))?;
+            if sessions_guard.len() + *pending_guard >= MAX_TERMINAL_SESSIONS {
+                return Err(NorythError::PermissionDenied(format!(
+                    "maximum concurrent terminal sessions ({MAX_TERMINAL_SESSIONS}) reached"
+                )));
+            }
+            *pending_guard += 1;
         }
+        let _spawn_guard = PendingSpawnGuard {
+            pending: Arc::clone(&self.pending_spawns),
+        };
 
         let profile = resolve_shell_program(shell_id)?;
         let pty_system = native_pty_system();
@@ -180,7 +224,10 @@ impl TerminalManager {
             .map_err(|e| NorythError::Terminal(e.to_string()))?;
 
         let mut cmd = CommandBuilder::new(&profile.program);
-        cmd.cwd(cwd);
+        // Strip Windows `\\?\` extended-length prefix for drive paths so PowerShell 5.1
+        // displays a clean prompt (`PS E:\...`) instead of `Microsoft.PowerShell.Core\FileSystem::\\?\E:\...`.
+        let clean_cwd = strip_windows_verbatim_prefix(cwd);
+        cmd.cwd(&clean_cwd);
 
         let child = pair
             .slave

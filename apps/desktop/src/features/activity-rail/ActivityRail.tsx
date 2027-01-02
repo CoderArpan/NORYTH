@@ -1,18 +1,27 @@
-import { Files, Search, Settings, Sparkles, Terminal } from "lucide-react";
+import type { ComponentType } from "react";
 import type { SidebarView } from "@noryth/shared-types";
+import {
+  AiSparkVectorIcon,
+  ExplorerVectorIcon,
+  GitVectorIcon,
+  SearchVectorIcon,
+  SettingsVectorIcon,
+  TerminalVectorIcon,
+} from "../../components/NorythIcons";
 import { useWorkbenchStore } from "../../stores/workbenchStore";
 
 interface RailItem {
   id: SidebarView;
   label: string;
-  icon: typeof Files;
+  icon: ComponentType<{ className?: string }>;
 }
 
 const RAIL_ITEMS: RailItem[] = [
-  { id: "explorer", label: "Explorer (Ctrl+B)", icon: Files },
-  { id: "search", label: "File Filter", icon: Search },
-  { id: "ai", label: "NORYTH AI (Ctrl+Shift+A)", icon: Sparkles },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "explorer", label: "Explorer (Ctrl+B)", icon: ExplorerVectorIcon },
+  { id: "search", label: "Search (Ctrl+Shift+F)", icon: SearchVectorIcon },
+  { id: "git", label: "Source Control (Ctrl+Shift+G)", icon: GitVectorIcon },
+  { id: "ai", label: "NORYTH AI (Ctrl+Shift+A)", icon: AiSparkVectorIcon },
+  { id: "settings", label: "Settings (Ctrl+,)", icon: SettingsVectorIcon },
 ];
 
 export function ActivityRail() {
@@ -60,7 +69,7 @@ export function ActivityRail() {
             : "text-[var(--noryth-text-muted)] hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
         }`}
       >
-        <Terminal className="h-4 w-4" />
+        <TerminalVectorIcon className="h-4 w-4" />
       </button>
     </nav>
   );

@@ -34,6 +34,7 @@ interface NorythCommandContract {
     args: { query: string; caseSensitive: boolean; maxResults?: number };
     result: SearchResult;
   };
+  reveal_in_explorer: { args: { relativePath: string }; result: void };
   get_settings: { args: undefined; result: EditorSettings };
   update_settings: { args: { settings: EditorSettings }; result: EditorSettings };
   list_terminal_shells: { args: undefined; result: ShellProfile[] };
@@ -45,6 +46,10 @@ interface NorythCommandContract {
   resize_terminal: { args: { sessionId: string; cols: number; rows: number }; result: void };
   close_terminal: { args: { sessionId: string }; result: void };
   get_ai_status: { args: undefined; result: AiStatus };
+  take_startup_target: {
+    args: undefined;
+    result: { workspacePath: string; fileRelativePath?: string | null } | null;
+  };
   save_ai_config: { args: { config: AiConfig }; result: AiStatus };
   set_ai_api_key: { args: { provider: AiProviderKind; apiKey: string }; result: boolean };
   delete_ai_api_key: { args: { provider: AiProviderKind }; result: boolean };
@@ -114,6 +119,7 @@ export const norythApi = {
   },
 
   openWorkspace: (path: string) => invokeCommand("open_workspace", { path }),
+  takeStartupTarget: () => invokeCommand("take_startup_target"),
   getWorkspaceInfo: () => invokeCommand("get_workspace_info"),
   listWorkspaceTree: (maxDepth = 6) => invokeCommand("list_workspace_tree", { maxDepth }),
   readFile: (relativePath: string) => invokeCommand("read_workspace_file", { relativePath }),
@@ -126,6 +132,8 @@ export const norythApi = {
   deleteEntry: (relativePath: string) => invokeCommand("delete_workspace_entry", { relativePath }),
   searchText: (query: string, caseSensitive: boolean, maxResults = 200) =>
     invokeCommand("search_workspace_text", { query, caseSensitive, maxResults }),
+  revealInExplorer: (relativePath: string) =>
+    invokeCommand("reveal_in_explorer", { relativePath }),
   getSettings: () => invokeCommand("get_settings"),
   updateSettings: (settings: EditorSettings) => invokeCommand("update_settings", { settings }),
   listTerminalShells: () => invokeCommand("list_terminal_shells"),

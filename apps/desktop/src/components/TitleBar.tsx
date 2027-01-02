@@ -1,6 +1,15 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Minus, Square, X, Terminal, PanelLeft, Sun, Moon, Search } from "lucide-react";
+import { Sun, Moon } from "lucide-react";
+import {
+  CloseVectorIcon,
+  MaximizeVectorIcon,
+  MinimizeVectorIcon,
+  SearchVectorIcon,
+  SidebarToggleVectorIcon,
+  TerminalVectorIcon,
+} from "./NorythIcons";
+import { isDarkTheme } from "../features/settings/themes";
 import { isTauriRuntime } from "../services/ipc";
 import { useWorkbenchStore } from "../stores/workbenchStore";
 
@@ -12,6 +21,25 @@ interface MenuAction {
 
 export function TitleBar() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenu(null);
+    };
+    window.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenu]);
   const {
     workspace,
     settings,
@@ -19,6 +47,7 @@ export function TitleBar() {
     saveActiveTab,
     toggleSidebar,
     setSidebarView,
+    openSettingsPage,
     toggleBottomPanel,
     toggleTheme,
     setCommandPaletteOpen,
@@ -33,7 +62,7 @@ export function TitleBar() {
     ],
     Edit: [
       { label: "Filter Workspace Files", onClick: () => setSidebarView("search") },
-      { label: "Editor Settings", onClick: () => setSidebarView("settings") },
+      { label: "Editor Settings", shortcut: "Ctrl+,", onClick: openSettingsPage },
     ],
     View: [
       {
@@ -44,7 +73,7 @@ export function TitleBar() {
       { label: "Toggle Explorer", shortcut: "Ctrl+B", onClick: toggleSidebar },
       { label: "Toggle Terminal", shortcut: "Ctrl+J", onClick: () => toggleBottomPanel("terminal") },
       {
-        label: settings.theme === "dark" ? "Switch to Light Theme" : "Switch to Dark Theme",
+        label: isDarkTheme(settings.theme) ? "Switch to Light Theme" : "Switch to Dark Theme",
         onClick: () => void toggleTheme(),
       },
     ],
@@ -83,36 +112,45 @@ export function TitleBar() {
           <span>NORYTH</span>
         </div>
 
-        <nav className="flex items-center gap-0.5" onMouseLeave={() => setOpenMenu(null)}>
+        <nav ref={navRef} className="flex items-center gap-0.5">
           {Object.entries(menus).map(([name, items]) => (
             <div key={name} className="relative">
               <button
                 type="button"
                 onClick={() => setOpenMenu(openMenu === name ? null : name)}
-                className="rounded px-2 py-1 text-[var(--noryth-text-secondary)] transition-colors hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
+                onMouseEnter={() => {
+                  if (openMenu && openMenu !== name) setOpenMenu(name);
+                }}
+                className={`rounded px-2 py-1 transition-colors ${
+                  openMenu === name
+                    ? "bg-[var(--noryth-bg-active)] text-[var(--noryth-text-primary)]"
+                    : "text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
+                }`}
               >
                 {name}
               </button>
               {openMenu === name && (
-                <div className="noryth-glass-elevated noryth-modal-in absolute left-0 top-full z-50 mt-1 min-w-56 rounded-lg border border-[var(--noryth-border-strong)] p-1">
-                  {items.map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={() => {
-                        setOpenMenu(null);
-                        item.onClick();
-                      }}
-                      className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[var(--noryth-text-primary)] hover:bg-[var(--noryth-bg-hover)]"
-                    >
-                      <span>{item.label}</span>
-                      {item.shortcut && (
-                        <span className="ml-4 font-mono text-[10px] text-[var(--noryth-text-muted)]">
-                          {item.shortcut}
-                        </span>
-                      )}
-                    </button>
-                  ))}
+                <div className="noryth-modal-in absolute left-0 top-full z-50 pt-1">
+                  <div className="noryth-glass-elevated min-w-56 rounded-lg border border-[var(--noryth-border-strong)] p-1">
+                    {items.map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={() => {
+                          setOpenMenu(null);
+                          item.onClick();
+                        }}
+                        className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-xs text-[var(--noryth-text-primary)] hover:bg-[var(--noryth-bg-hover)]"
+                      >
+                        <span>{item.label}</span>
+                        {item.shortcut && (
+                          <span className="ml-4 font-mono text-[10px] text-[var(--noryth-text-muted)]">
+                            {item.shortcut}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -127,7 +165,7 @@ export function TitleBar() {
         title="Quick Open File (Ctrl+P)"
       >
         <span className="flex items-center gap-2">
-          <Search className="h-3 w-3 text-[var(--noryth-accent)]" />
+          <SearchVectorIcon className="h-3 w-3 text-[var(--noryth-accent)]" />
           <span>{workspace ? workspace.name : "Search files..."}</span>
         </span>
         <span className="font-mono text-[10px] text-[var(--noryth-text-muted)]">Ctrl+P</span>
@@ -140,7 +178,7 @@ export function TitleBar() {
           title="Toggle Sidebar (Ctrl+B)"
           className="rounded p-1.5 text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
         >
-          <PanelLeft className="h-3.5 w-3.5" />
+          <SidebarToggleVectorIcon className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
@@ -148,7 +186,7 @@ export function TitleBar() {
           title="Toggle Terminal (Ctrl+J)"
           className="rounded p-1.5 text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
         >
-          <Terminal className="h-3.5 w-3.5" />
+          <TerminalVectorIcon className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
@@ -156,7 +194,7 @@ export function TitleBar() {
           title="Toggle Theme"
           className="rounded p-1.5 text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)] hover:text-[var(--noryth-text-primary)]"
         >
-          {settings.theme === "dark" ? (
+          {isDarkTheme(settings.theme) ? (
             <Sun className="h-3.5 w-3.5" />
           ) : (
             <Moon className="h-3.5 w-3.5" />
@@ -171,7 +209,7 @@ export function TitleBar() {
           onClick={handleMinimize}
           className="rounded p-1.5 text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)]"
         >
-          <Minus className="h-3.5 w-3.5" />
+          <MinimizeVectorIcon className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
@@ -179,7 +217,7 @@ export function TitleBar() {
           onClick={handleMaximize}
           className="rounded p-1.5 text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-bg-hover)]"
         >
-          <Square className="h-3 w-3" />
+          <MaximizeVectorIcon className="h-3.5 w-3.5" />
         </button>
         <button
           type="button"
@@ -187,7 +225,7 @@ export function TitleBar() {
           onClick={handleClose}
           className="rounded p-1.5 text-[var(--noryth-text-secondary)] hover:bg-[var(--noryth-danger)] hover:text-white"
         >
-          <X className="h-3.5 w-3.5" />
+          <CloseVectorIcon className="h-3.5 w-3.5" />
         </button>
       </div>
     </header>

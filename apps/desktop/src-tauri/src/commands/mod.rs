@@ -8,7 +8,7 @@ use noryth_ai::{
     AiChatResponse, AiConfig, AiConfigStore, AiGateway, AiKeyStore, AiMessage, AiProviderKind,
     AiStatus,
 };
-use noryth_core::EditorSettings;
+use noryth_core::{EditorSettings, NorythError};
 use noryth_filesystem::{FileDocument, FileNode, SearchResult, WorkspaceInfo};
 use noryth_settings::SettingsStore;
 use noryth_terminal::{list_available_shells, ShellProfile, TerminalSessionInfo};
@@ -127,6 +127,44 @@ pub fn search_workspace_text(
 ) -> Result<SearchResult, IpcError> {
     let limit = max_results.unwrap_or(200);
     state.with_workspace(|ws| ws.search_text(&query, case_sensitive, limit))
+}
+
+#[tauri::command]
+pub fn reveal_in_explorer(
+    relative_path: String,
+    state: State<'_, WorkspaceState>,
+) -> Result<(), IpcError> {
+    let target = state.with_workspace(|ws| ws.resolve_existing(&relative_path))?;
+    #[cfg(target_os = "windows")]
+    {
+        let raw = target.to_string_lossy();
+        let clean = raw.strip_prefix(r"\\?\").unwrap_or(&raw);
+        std::process::Command::new("explorer.exe")
+            .arg(format!("/select,{clean}"))
+            .spawn()
+            .map_err(|e| IpcError::from(NorythError::Io(e)))?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg("-R")
+            .arg(&target)
+            .spawn()
+            .map_err(|e| IpcError::from(NorythError::Io(e)))?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let dir = if target.is_dir() {
+            target.as_path()
+        } else {
+            target.parent().unwrap_or(target.as_path())
+        };
+        std::process::Command::new("xdg-open")
+            .arg(dir)
+            .spawn()
+            .map_err(|e| IpcError::from(NorythError::Io(e)))?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
